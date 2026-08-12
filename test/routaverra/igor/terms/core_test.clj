@@ -13,7 +13,7 @@
           b (i/domain int-domain)]
       (is (= 20
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 20)
                 (i/?>(i/>= a 10)
@@ -24,7 +24,7 @@
           b (i/fresh)]
       (is (= true
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 20)
                 (i/?>(i/>= a 10)
@@ -35,7 +35,7 @@
           b (i/fresh)]
       (is (= true
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 20)
                 (i/= b (i/>= 21 a 20 19))))
@@ -47,7 +47,7 @@
           b (i/domain int-domain)]
       (is (= 20
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 30)
                 (i/?>(i/<= a 30)
@@ -58,7 +58,7 @@
           b (i/fresh)]
       (is (= true
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 20)
                 (i/?>(i/<= a 21)
@@ -69,7 +69,7 @@
           b (i/fresh)]
       (is (= true
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 20)
                 (i/= b (i/<= 19 a 20 21))))
@@ -81,7 +81,7 @@
           b (i/domain int-domain)]
       (is (= 20
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 31)
                 (i/?>(i/> a 30)
@@ -92,7 +92,7 @@
           b (i/fresh)]
       (is (= false
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 20)
                 (i/?>(i/> a 21)
@@ -103,7 +103,7 @@
           b (i/fresh)]
       (is (= true
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 20)
                 (i/= b (i/> 21 a 19))))
@@ -115,7 +115,7 @@
           b (i/domain int-domain)]
       (is (= 20
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 20)
                 (i/?>(i/< a 30)
@@ -126,7 +126,7 @@
           b (i/fresh)]
       (is (= true
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 20)
                 (i/?>(i/< a 21)
@@ -137,7 +137,7 @@
           b (i/fresh)]
       (is (= true
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 20)
                 (i/= b (i/< 19 a 21))))
@@ -145,12 +145,12 @@
 
 (deftest zero?-test
   (testing "zero?"
-    (is (= 0 (only-val (i/satisfy (i/zero? (i/domain int-domain))))))
+    (is (= 0 (only-val (i/witness (i/zero? (i/domain int-domain))))))
 
     (is (= 42 (let [a (i/domain int-domain)
                      b (i/domain int-domain)]
                  (->
-                  (i/satisfy
+                  (i/witness
                    (i/and (i/= 0 a)
                           (i/?>(i/zero? a)
                             (i/= b 42))))
@@ -158,12 +158,12 @@
 
 (deftest pos?-test
   (testing "pos?"
-    (is (clojure.core/pos? (only-val (i/satisfy (i/pos? (i/domain int-domain))))))
+    (is (clojure.core/pos? (only-val (i/witness (i/pos? (i/domain int-domain))))))
 
     (is (= 42 (let [a (i/domain int-domain)
                      b (i/domain int-domain)]
                  (->
-                  (i/satisfy
+                  (i/witness
                    (i/and (i/= -42 a)
                           (i/?>(i/not (i/pos? a))
                             (i/= b 42))))
@@ -171,12 +171,12 @@
 
 (deftest neg?-test
   (testing "neg?"
-    (is (clojure.core/neg? (only-val (i/satisfy (i/neg? (i/domain int-domain))))))
+    (is (clojure.core/neg? (only-val (i/witness (i/neg? (i/domain int-domain))))))
 
     (is (= 42 (let [a (i/domain int-domain)
                      b (i/domain int-domain)]
                  (->
-                  (i/satisfy
+                  (i/witness
                    (i/and (i/= 42 a)
                           (i/?>(i/not (i/neg? a))
                             (i/= b 42))))
@@ -184,51 +184,51 @@
 
 (deftest plus-test
   (testing "+"
-    (is (= 2 (only-val (i/satisfy (i/= (i/+ 1 (i/domain int-domain)) 3)))))))
+    (is (= 2 (only-val (i/witness (i/= (i/+ 1 (i/domain int-domain)) 3)))))))
 
 (deftest product-test
   (testing "*"
-    (is (= 3 (only-val (i/satisfy (i/= (i/* 1 (i/domain int-domain)) 3)))))))
+    (is (= 3 (only-val (i/witness (i/= (i/* 1 (i/domain int-domain)) 3)))))))
 
 (deftest minus-test
   (testing "-"
-    (is (= -2 (only-val (i/satisfy (i/= (i/- 1 (i/domain int-domain)) 3)))))))
+    (is (= -2 (only-val (i/witness (i/= (i/- 1 (i/domain int-domain)) 3)))))))
 
 (deftest dec-test
   (testing "dec"
-    (is (= 4 (only-val (i/satisfy (i/= (i/dec (i/domain int-domain)) 3)))))))
+    (is (= 4 (only-val (i/witness (i/= (i/dec (i/domain int-domain)) 3)))))))
 
 (deftest inc-test
   (testing "inc"
-    (is (= 2 (only-val (i/satisfy (i/= (i/inc (i/domain int-domain)) 3)))))))
+    (is (= 2 (only-val (i/witness (i/= (i/inc (i/domain int-domain)) 3)))))))
 
 (deftest even?-test
   (testing "even?"
-    (is (clojure.core/even? (only-val (i/satisfy (i/even? (i/domain int-domain))))))))
+    (is (clojure.core/even? (only-val (i/witness (i/even? (i/domain int-domain))))))))
 
 (deftest odd?-test
   (testing "odd?"
-    (is (clojure.core/odd? (only-val (i/satisfy (i/odd? (i/domain int-domain))))))))
+    (is (clojure.core/odd? (only-val (i/witness (i/odd? (i/domain int-domain))))))))
 
 (deftest true?-test
   (testing "true?"
-    (is (clojure.core/true? (only-val (i/satisfy (i/true? (i/fresh))))))))
+    (is (clojure.core/true? (only-val (i/witness (i/true? (i/fresh))))))))
 
 (deftest false?-test
   (testing "false?"
-    (is (clojure.core/false? (only-val (i/satisfy (i/false? (i/fresh))))))))
+    (is (clojure.core/false? (only-val (i/witness (i/false? (i/fresh))))))))
 
 (deftest max-test
   (testing "max"
-    (is (= 8 (only-val (i/satisfy (i/= (i/domain int-domain) (i/max 8 4 2))))))))
+    (is (= 8 (only-val (i/witness (i/= (i/domain int-domain) (i/max 8 4 2))))))))
 
 (deftest min-test
   (testing "min"
-    (is (= -2 (only-val (i/satisfy (i/= (i/domain int-domain) (i/min 8 4 -2))))))))
+    (is (= -2 (only-val (i/witness (i/= (i/domain int-domain) (i/min 8 4 -2))))))))
 
 (deftest divide-test
   (testing "/"
-    (is (= 2 (only-val (i/satisfy (i/= (i// 6 (i/domain int-domain)) 3)))))))
+    (is (= 2 (only-val (i/witness (i/= (i// 6 (i/domain int-domain)) 3)))))))
 
 (deftest equals-test
   (testing "="
@@ -242,32 +242,32 @@
            (count (only-val (protocols/decisions (i/= (i/fresh) (i/fresh)))))))))
 
 (deftest ambiguous-type-test
-  (testing "satisfy throws when a bare fresh is used in both numeric and set contexts"
+  (testing "witness throws when a bare fresh is used in both numeric and set contexts"
     (let [x (i/bind (range 5) (i/fresh))]
       (is (throws?
-           (i/satisfy
+           (i/witness
             (i/and
              (i/= (i/+ x 1) 3)
              (i/= (i/intersection x #{1 2}) #{1}))))))))
 
 (deftest not=-test
   (testing "not="
-    (is (clojure.core/not= 1 (only-val (i/satisfy (i/not= (i/domain int-domain) 1)))))
+    (is (clojure.core/not= 1 (only-val (i/witness (i/not= (i/domain int-domain) 1)))))
 
-    (is (clojure.core/not= #{} (only-val (i/satisfy (i/not= (i/bind (range 100) (i/fresh)) #{})))))))
+    (is (clojure.core/not= #{} (only-val (i/witness (i/not= (i/bind (range 100) (i/fresh)) #{})))))))
 
 (deftest implication-test
   (testing "?>"
     (let [a (i/domain int-domain)]
       (is (= 3
              (get
-              (i/satisfy
+              (i/witness
                (i/?> true (i/= a 3)))
               a)))
 
       (is (clojure.core/not= 3
                               (get
-                               (i/satisfy
+                               (i/witness
                                 (i/?> false (i/= a 3)))
                                a))))))
 
@@ -277,7 +277,7 @@
       (is (clojure.core/not=
            1
            (get
-            (i/satisfy (i/?>(i/not true)
+            (i/witness (i/?>(i/not true)
                          (i/= a 1)))
             a))))))
 
@@ -296,7 +296,7 @@
             b (i/domain int-domain)]
         (is (= 0
                (get
-                (i/satisfy
+                (i/witness
                  (i/and
                   (i/= a 9)
                   (i/if (i/>= a 10) (i/= b 1) (i/= b 0))))
@@ -304,7 +304,7 @@
 
         (is (= 1
                (get
-                (i/satisfy
+                (i/witness
                  (i/and
                   (i/= a 11)
                   (i/if (i/>= a 10) (i/= b 1) (i/= b 0))))
@@ -312,7 +312,7 @@
 
         (is (= 10
                (get
-                (i/satisfy
+                (i/witness
                  (i/and
                   (i/= a 11)
                   (i/= b (i/+ 5 (i/if (i/>= a 10) 5 6)))))
@@ -333,7 +333,7 @@
             b (i/domain int-domain)]
         (is (= 0
                (get
-                (i/satisfy
+                (i/witness
                  (i/and
                   (i/= a 9)
                   (i/cond (i/>= a 10) (i/= b 1) (i/= a 9) (i/= b 0) :else false)))
@@ -341,7 +341,7 @@
 
         (is (= 1
                (get
-                (i/satisfy
+                (i/witness
                  (i/and
                   (i/= a 11)
                   (i/cond (i/>= a 10) (i/= b 1) (i/= a 9) (i/= b 0) :else false)))
@@ -349,7 +349,7 @@
 
         (is (= 10
                (get
-                (i/satisfy
+                (i/witness
                  (i/and
                   (i/= a 11)
                   (i/= b (i/+ 5 (i/cond (i/= a 1) 6 (i/>= a 10) 5 :else 0)))))
@@ -360,7 +360,7 @@
     (is (= 1
            (clojure.core/count
             (only-val
-             (i/satisfy
+             (i/witness
               (i/= 1 (i/count (i/bind (range 10) (i/fresh)))))))))))
 
 (deftest nth-test
@@ -370,7 +370,7 @@
           c (i/domain int-domain)]
       (is (= 10
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 10)
                 (i/= b 20)
@@ -378,7 +378,7 @@
               c)))
       (is (= 20
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= a 10)
                 (i/= b 20)
@@ -391,7 +391,7 @@
           elems [10 20 30]]
       (is (= 20
              (get
-              (i/satisfy
+              (i/witness
                (i/and
                 (i/= idx 1)
                 (i/= a (i/nth elems idx))))
@@ -400,13 +400,13 @@
   (testing "nth single element"
     (is (= 42
            (only-val
-            (i/satisfy (i/= (i/nth [42] 0) (i/domain int-domain)))))))
+            (i/witness (i/= (i/nth [42] 0) (i/domain int-domain)))))))
 
   (testing "nth with decision elements and variable index"
     (let [elems (vec (repeatedly 4 #(i/domain int-domain)))
           idx (i/domain (range 4))
           result (i/domain int-domain)
-          solution (i/satisfy
+          solution (i/witness
                     (apply i/and
                            (i/= idx 2)
                            (i/= result (i/nth elems idx))
@@ -419,9 +419,9 @@
   (testing "abs with decisions"
     (let [x (i/domain (range -100 101))
           y (i/domain (range 101))]
-      (is (= 7 (get (i/satisfy (i/and (i/= x -7) (i/= y (i/abs x)))) y)))
-      (is (= 5 (get (i/satisfy (i/and (i/= x 5) (i/= y (i/abs x)))) y)))
-      (is (= 0 (get (i/satisfy (i/and (i/= x 0) (i/= y (i/abs x)))) y)))))
+      (is (= 7 (get (i/witness (i/and (i/= x -7) (i/= y (i/abs x)))) y)))
+      (is (= 5 (get (i/witness (i/and (i/= x 5) (i/= y (i/abs x)))) y)))
+      (is (= 0 (get (i/witness (i/and (i/= x 0) (i/= y (i/abs x)))) y)))))
 
   (testing "abs with literals evaluates in Clojure"
     (is (= 7 (i/abs -7)))
@@ -433,7 +433,7 @@
     (let [a (i/domain (range 5))
           b (i/domain (range 5))
           c (i/domain (range 5))
-          solution (i/satisfy (i/all-different a b c))
+          solution (i/witness (i/all-different a b c))
           vals (map solution [a b c])]
       (is (= 3 (count (distinct vals))))))
 
@@ -451,20 +451,20 @@
   (testing "pow with decisions"
     (let [x (i/domain (range 1 11))
           y (i/domain (range 101))]
-      (is (= 8 (get (i/satisfy (i/and (i/= x 2) (i/= y (i/pow x 3)))) y)))
-      (is (= 27 (get (i/satisfy (i/and (i/= x 3) (i/= y (i/pow x 3)))) y)))))
+      (is (= 8 (get (i/witness (i/and (i/= x 2) (i/= y (i/pow x 3)))) y)))
+      (is (= 27 (get (i/witness (i/and (i/= x 3) (i/= y (i/pow x 3)))) y)))))
 
   (testing "pow with variable exponent"
     (let [base (i/domain (range 1 11))
           exp  (i/domain (range 5))
           result (i/domain (range 10000))]
-      (is (= 16 (get (i/satisfy (i/and (i/= base 2) (i/= exp 4) (i/= result (i/pow base exp)))) result)))))
+      (is (= 16 (get (i/witness (i/and (i/= base 2) (i/= exp 4) (i/= result (i/pow base exp)))) result)))))
 
   (testing "pow validates against Clojure evaluation"
     (let [x (i/domain (range 1 6))
           y (i/domain (range 4))
           r (i/domain (range 10000))
-          solution (i/satisfy (i/and (i/= x 3) (i/= y 3) (i/= r (i/pow x y))))]
+          solution (i/witness (i/and (i/= x 3) (i/= y 3) (i/= r (i/pow x y))))]
       (is (= 27 (get solution r)))
       (is (i/validate-solution
            (i/and (i/= x 3) (i/= y 3) (i/= r (i/pow x y)))
@@ -484,4 +484,4 @@
                    (i/= (clojure.core/rem x y) (i/rem a b))
                    (i/= (clojure.core/mod x y) (i/mod a b))))
                 (apply i/and)
-                (i/satisfy)))))))
+                (i/witness)))))))

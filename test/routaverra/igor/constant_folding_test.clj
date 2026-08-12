@@ -21,7 +21,7 @@
         constraints (apply i/and
                            (i/= result (apply term-fn decisions))
                            (map (fn [d v] (i/= d v)) decisions values))]
-    (get (i/satisfy constraints) result)))
+    (get (i/witness constraints) result)))
 
 (defn- solve-bool
   "Like solve-numeric but for boolean-returning terms."
@@ -31,7 +31,7 @@
         constraints (apply i/and
                            (i/= result (apply term-fn decisions))
                            (map (fn [d v] (i/= d v)) decisions values))]
-    (get (i/satisfy constraints) result)))
+    (get (i/witness constraints) result)))
 
 ;; ============================================================
 ;; Numeric → Numeric terms
@@ -321,7 +321,7 @@
       (let [da (i/universe (range 12))
             db (i/universe (range 12))
             dr (i/universe (range 12))
-            solution (i/satisfy (i/and (i/= da a) (i/= db b) (i/= dr (i/intersection da db))))]
+            solution (i/witness (i/and (i/= da a) (i/= db b) (i/= dr (i/intersection da db))))]
         (is (= (i/intersection a b) (get solution dr)))))))
 
 (deftest constant-fold-difference-test
@@ -332,7 +332,7 @@
       (let [da (i/universe (range 12))
             db (i/universe (range 12))
             dr (i/universe (range 12))
-            solution (i/satisfy (i/and (i/= da a) (i/= db b) (i/= dr (i/difference da db))))]
+            solution (i/witness (i/and (i/= da a) (i/= db b) (i/= dr (i/difference da db))))]
         (is (= (i/difference a b) (get solution dr)))))))
 
 (deftest constant-fold-sym-diff-test
@@ -343,7 +343,7 @@
       (let [da (i/universe (range 12))
             db (i/universe (range 12))
             dr (i/universe (range 12))
-            solution (i/satisfy (i/and (i/= da a) (i/= db b) (i/= dr (i/sym-diff da db))))]
+            solution (i/witness (i/and (i/= da a) (i/= db b) (i/= dr (i/sym-diff da db))))]
         (is (= (i/sym-diff a b) (get solution dr)))))))
 
 (deftest constant-fold-union-test
@@ -354,7 +354,7 @@
       (let [da (i/universe (range 12))
             db (i/universe (range 12))
             dr (i/universe (range 12))
-            solution (i/satisfy (i/and (i/= da a) (i/= db b) (i/= dr (i/union da db))))]
+            solution (i/witness (i/and (i/= da a) (i/= db b) (i/= dr (i/union da db))))]
         (is (= (i/union a b) (get solution dr)))))))
 
 (deftest constant-fold-subset?-test

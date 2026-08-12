@@ -25,7 +25,7 @@
                       (i/= (i/+ send more) money)
                       (i/> s 0)   ;; leading digits nonzero
                       (i/> m 0))
-          solution (i/satisfy constraint)]
+          solution (i/witness constraint)]
       ;; Verify the arithmetic identity holds
       (let [s* (get solution s) e* (get solution e) n* (get solution n) d* (get solution d)
             m* (get solution m) o* (get solution o) r* (get solution r) y* (get solution y)
@@ -75,20 +75,20 @@
     (let [x (i/domain (range 50))]
       (is (contains?
            #{3 7}
-           (get (i/satisfy (i/or (i/= x 3) (i/= x 7))) x)))))
+           (get (i/witness (i/or (i/= x 3) (i/= x 7))) x)))))
 
   (testing "or of many constraints"
     (let [x (i/domain (range 50))
           constraint (apply i/or
                             (map (fn [v] (i/= x v)) [10 20 30]))]
       (is (contains? #{10 20 30}
-                     (get (i/satisfy constraint) x))))))
+                     (get (i/witness constraint) x))))))
 
 (deftest or-with-arithmetic-test
   (testing "or combined with arithmetic constraints"
     (let [x (i/domain (range 50))
           y (i/domain (range 50))
-          solution (i/satisfy
+          solution (i/witness
                     (i/and
                      (i/or (i/= x 5) (i/= x 10))
                      (i/= y (i/* x 2))))]
@@ -176,7 +176,7 @@
                       (i/= (i/count (i/intersection a b)) 0)
                       (i/= (i/count a) 3)
                       (i/= (i/count b) 3))
-          solution (i/satisfy constraint)
+          solution (i/witness constraint)
           a* (get solution a)
           b* (get solution b)]
       (is (= (set domain) (clojure.set/union a* b*)))
@@ -195,7 +195,7 @@
                       (i/contains? s 5)
                       (i/contains? s 7)
                       (i/= (i/count s) 4))
-          solution (i/satisfy constraint)
+          solution (i/witness constraint)
           s* (get solution s)]
       (is (= 4 (count s*)))
       (is (every? s* [1 3 5 7])))))
@@ -212,7 +212,7 @@
                       (i/= (i/count c) 6)
                       (i/subset? a b)
                       (i/subset? b c))
-          solution (i/satisfy constraint)
+          solution (i/witness constraint)
           a* (get solution a) b* (get solution b) c* (get solution c)]
       (is (= 2 (count a*)))
       (is (= 4 (count b*)))
@@ -232,7 +232,7 @@
                       (i/every? (i/bind (range 30) s)
                         (fn [elem]
                           (i/= 0 (i/mod elem 3)))))
-          solution (i/satisfy constraint)
+          solution (i/witness constraint)
           s* (get solution s)]
       (is (= 4 (count s*)))
       (is (every? #(zero? (mod % 3)) s*)))))
@@ -246,7 +246,7 @@
           constraint (i/and
                       (i/= s #{2 4 6})
                       (i/= #{3 5 7} img))
-          solution (i/satisfy constraint)]
+          solution (i/witness constraint)]
       (is (= #{2 4 6} (get solution s))))))
 
 ;; ============================================================
@@ -306,7 +306,7 @@
                       (i/>= b a)     ;; b >= a to avoid duplicates
                       (i/>= c b)
                       (i/= (i/+ (i/* a a) (i/* b b)) (i/* c c)))
-          solution (i/satisfy constraint)
+          solution (i/witness constraint)
           a* (get solution a) b* (get solution b) c* (get solution c)]
       (is (= (+ (* a* a*) (* b* b*)) (* c* c*)))
       (is (<= 1 a* b* c*)))))
@@ -316,7 +316,7 @@
     ;; n consecutive starting from x: x + (x+1) + (x+2) = 12 => x=3
     (let [x (i/domain (range 100))
           constraint (i/= (i/+ x (i/+ x 1) (i/+ x 2)) 12)]
-      (is (= 3 (only-val (i/satisfy constraint)))))))
+      (is (= 3 (only-val (i/witness constraint)))))))
 
 ;; ============================================================
 ;; 9. Boolean constraint combinations
@@ -379,7 +379,7 @@
     (let [n 5
           g (i/digraph n (for [i (range n) j (range n) :when (not= i j)] [i j]))
           handle (i/circuit g)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           nodes (i/active-nodes handle solution)
           edges (i/active-edges handle solution)]
       ;; All 5 nodes visited
@@ -491,7 +491,7 @@
           edge-constraints (->> edges
                                 (map (fn [[u v]] (i/not= (nth colors u) (nth colors v))))
                                 (apply i/and))
-          sol (i/satisfy edge-constraints)
+          sol (i/witness edge-constraints)
           colors* (mapv sol colors)]
       ;; Verify no adjacent pair shares a color
       (is (every? (fn [[u v]] (not= (nth colors* u) (nth colors* v))) edges))
@@ -852,7 +852,7 @@
                    ;; Rule 4: guards requires inanimate object
                    (i/?> (i/= verb :guards)
                               (i/contains? inanimate object)))
-          sol (i/satisfy grammar)
+          sol (i/witness grammar)
           s (sol subject) v (sol verb) o (sol object)]
       ;; Verify all rules
       (is (contains? animate s) "subject is animate")
@@ -879,7 +879,7 @@
                    (i/?> (i/= verb :guards)
                               (i/contains? inanimate object)))]
       ;; Count all valid sentences
-      (let [solutions (i/satisfy-all grammar)
+      (let [solutions (i/elements grammar)
             sentences (map (fn [sol] [(sol subject) (sol verb) (sol object)]) solutions)]
         ;; 3 animate subjects x 4 verbs x 5 objects (minus self) = 60 base
         ;; but :fears restricts object to 2 animate others = 3*1*2 = 6
@@ -930,7 +930,7 @@
            ;; No identical adjacent consonants
            (i/not= c1 c2)
            (i/not= c2 c3))
-          sol (i/satisfy phonotactics)
+          sol (i/witness phonotactics)
           word [(sol c1) (sol v1) (sol c2) (sol v2) (sol c3) (sol v3)]
           vs [(sol v1) (sol v2) (sol v3)]
           cs [(sol c1) (sol c2) (sol c3)]]

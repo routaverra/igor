@@ -25,7 +25,7 @@
    constraint branches.
 
    Each argument is a constraint expression. Returns a handle that:
-     - IS the constraint (pass directly to i/satisfy, i/and, etc.)
+     - IS the constraint (pass directly to i/witness, i/and, etc.)
      - Supports (i/choice handle) to get the decision variable for the selected branch index"
   [& constraints]
   (let [constraints (vec constraints)

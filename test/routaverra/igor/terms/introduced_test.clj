@@ -23,7 +23,7 @@
 
     (testing "every? evaluates"
       (let [x (i/fresh)
-            res (i/satisfy
+            res (i/witness
                  (i/every? (i/bind (range 100) x)
                    (fn [a] (i/= 5 (i/mod a 12)))))]
         (is (= #{65 77 41 89 29 17 5 53}
@@ -36,7 +36,7 @@
                                (i/?> (i/contains? set-decision (i/mod (i/+ a 1) 12))
                                  (i/not (i/contains? set-decision (i/mod (i/+ a 2) 12)))))))
             x (i/fresh)
-            res (i/satisfy
+            res (i/witness
                  (cluster-free x))
             validate (fn [s]
                        (every?
@@ -57,7 +57,7 @@
 
     (testing "some constrains: at least one element satisfies"
       (let [x (i/universe (range 10))
-            res (i/satisfy
+            res (i/witness
                  (i/and
                   (i/some x (fn [a] (i/> a 7)))
                   (i/<= (i/count x) 2)))]
@@ -78,8 +78,8 @@
   (testing "?> (implication)"
     (testing "binary: same as old implies"
       (let [a (i/domain (range 1 10))]
-        (is (= 3 (get (i/satisfy (i/?> true (i/= a 3))) a)))
-        (is (clojure.core/not= 3 (get (i/satisfy (i/?> false (i/= a 3))) a)))))
+        (is (= 3 (get (i/witness (i/?> true (i/= a 3))) a)))
+        (is (clojure.core/not= 3 (get (i/witness (i/?> false (i/= a 3))) a)))))
     (testing "n-ary pairwise chain"
       (let [a (i/bool)
             b (i/bool)
@@ -88,7 +88,7 @@
             ;; with a=true, c=false: b must make both hold
             ;; true->b /\ b->false: b->false requires b=false, true->false is false => unsat
             ;; so force a=true, b=true, then c must be true
-            res (i/satisfy (i/and (i/= a true) (i/= b true) (i/?> a b c)))]
+            res (i/witness (i/and (i/= a true) (i/= b true) (i/?> a b c)))]
         (is (true? (get res c))))))
 
   (testing "<? (reverse implication)"
@@ -99,7 +99,7 @@
         ;; Actually: a <- b means "a or (not b)" i.e. b implies a
         ;; So (<? (= a 5) (= b 3)): (= b 3) implies (= a 5): if b=3 then a=5
         ;; Force b=3 and check a=5
-        (is (= 5 (get (i/satisfy (i/and (i/= b 3) (i/<? (i/= a 5) (i/= b 3)))) a)))))
+        (is (= 5 (get (i/witness (i/and (i/= b 3) (i/<? (i/= a 5) (i/= b 3)))) a)))))
     (testing "n-ary pairwise chain"
       (let [a (i/bool)
             b (i/bool)
@@ -108,7 +108,7 @@
             ;; with c=true, a=false: c->b requires b=true, b->a requires a=true => conflict with a=false
             ;; so this should be unsat... let's test a compatible case:
             ;; c=true => b must be true, b=true => a must be true
-            res (i/satisfy (i/and (i/= c true) (i/<? a b c)))]
+            res (i/witness (i/and (i/= c true) (i/<? a b c)))]
         (is (true? (get res a)))
         (is (true? (get res b))))))
 
@@ -117,7 +117,7 @@
       (let [a (i/bool)
             b (i/bool)
             ;; a <-> b with a=true means b must be true
-            res (i/satisfy (i/and (i/= a true) (i/<?> a b)))]
+            res (i/witness (i/and (i/= a true) (i/<?> a b)))]
         (is (true? (get res b)))))
     (testing "n-ary pairwise chain"
       (let [a (i/bool)
@@ -125,7 +125,7 @@
             c (i/bool)
             ;; (<?> a b c) = (a<->b) /\ (b<->c): all must be equal
             ;; with a=true, all must be true
-            res (i/satisfy (i/and (i/= a true) (i/<?> a b c)))]
+            res (i/witness (i/and (i/= a true) (i/<?> a b c)))]
         (is (true? (get res b)))
         (is (true? (get res c)))))))
 
@@ -144,7 +144,7 @@
 
     (testing "image evaluates"
       (let [x (i/fresh)
-            res (i/satisfy
+            res (i/witness
                  (i/=
                   #{1 2 3}
                   (i/image (i/bind (range 12) x)

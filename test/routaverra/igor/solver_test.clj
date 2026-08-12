@@ -3,35 +3,35 @@
             [clojure.core.async :as async]
             [routaverra.igor :as i]))
 
-(deftest satisfy-sync-test
-  (testing "satisfy returns a single valid solution"
+(deftest witness-sync-test
+  (testing "witness returns a single valid solution"
     (let [x (i/domain #{1 2 3})
-          sol (i/satisfy (i/>= x 1))]
+          sol (i/witness (i/>= x 1))]
       (is (map? sol))
       (is (#{1 2 3} (get sol x))))))
 
-(deftest satisfy-all-sync-test
-  (testing "satisfy-all returns all solutions"
+(deftest elements-sync-test
+  (testing "elements returns all solutions"
     (let [x (i/domain #{1 2 3})
-          sols (i/satisfy-all (i/>= x 1))]
-      (is (vector? sols))
+          sols (i/elements (i/>= x 1))]
+      (is (set? sols))
       (is (= 3 (clojure.core/count sols)))
       (is (= #{1 2 3} (set (map #(get % x) sols)))))))
 
-(deftest satisfy-async-test
-  (testing "satisfy async returns a channel with one solution"
+(deftest witness-async-test
+  (testing "witness async returns a channel with one solution"
     (let [x (i/domain #{1 2 3})
-          ch (i/satisfy (i/>= x 1) {:async? true})
+          ch (i/witness (i/>= x 1) {:async? true})
           sol (async/alt!! ch ([v] v)
                            (async/timeout 5000) :timeout)]
       (is (not= :timeout sol))
       (is (map? sol))
       (is (#{1 2 3} (get sol x))))))
 
-(deftest satisfy-all-async-test
-  (testing "satisfy-all async streams all solutions then closes"
+(deftest elements-async-test
+  (testing "elements async streams all solutions then closes"
     (let [x (i/domain #{1 2 3})
-          ch (i/satisfy-all (i/>= x 1) {:async? true})
+          ch (i/elements (i/>= x 1) {:async? true})
           sols (async/<!! (async/go-loop [acc []]
                             (let [[v _] (async/alts! [ch (async/timeout 5000)])]
                               (if v

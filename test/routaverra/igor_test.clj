@@ -22,14 +22,14 @@
   (testing "unbound numeric decision throws at solve time"
     (is (= true
            (throws?
-            (i/satisfy (i/= (i/fresh) 42)))))))
+            (i/witness (i/= (i/fresh) 42)))))))
 
 (deftest late-bind-numeric-test
   (testing "bare (i/fresh) with later (i/bind) works for numerics"
     (let [x (i/fresh)]
       (is (= 42
              (only-val
-              (i/satisfy
+              (i/witness
                (i/= (i/bind (range 101) x) 42))))))))
 
 (deftest minimize-basic-test

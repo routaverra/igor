@@ -31,20 +31,20 @@
 (deftest keyword-basic-solver-test
   (testing "solver assigns keyword from domain"
     (let [x (i/domain #{:red :blue :green})
-          sol (i/satisfy (i/= x :red))]
+          sol (i/witness (i/= x :red))]
       (is (= :red (get sol x))))))
 
 (deftest keyword-not-equals-solver-test
   (testing "solver respects keyword inequality"
     (let [x (i/domain #{:red :blue})
-          sol (i/satisfy (i/not= x :red))]
+          sol (i/witness (i/not= x :red))]
       (is (= :blue (get sol x))))))
 
 (deftest keyword-multiple-domains-test
   (testing "two decisions with different keyword subsets share one enum"
     (let [x (i/domain #{:red :blue :green})
           y (i/domain #{:blue :green :yellow})
-          sol (i/satisfy (i/and (i/= x :blue) (i/= y :green)))]
+          sol (i/witness (i/and (i/= x :blue) (i/= y :green)))]
       (is (= :blue (get sol x)))
       (is (= :green (get sol y))))))
 
@@ -53,7 +53,7 @@
     (let [x (i/domain #{:a :b :c})
           y (i/domain #{:a :b :c})
           z (i/domain #{:a :b :c})
-          sol (i/satisfy (i/all-different x y z))]
+          sol (i/witness (i/all-different x y z))]
       (is (= #{:a :b :c} (set [(get sol x) (get sol y) (get sol z)]))))))
 
 ;; ============================================================
@@ -63,13 +63,13 @@
 (deftest namespaced-keyword-test
   (testing "namespaced keywords are distinct from non-namespaced"
     (let [x (i/domain #{:red :my-ns/red})
-          sol (i/satisfy (i/= x :my-ns/red))]
+          sol (i/witness (i/= x :my-ns/red))]
       (is (= :my-ns/red (get sol x))))))
 
 (deftest different-namespaces-test
   (testing "keywords from different namespaces are distinct"
     (let [x (i/domain #{:ns-a/x :ns-b/x})
-          sol (i/satisfy (i/= x :ns-a/x))]
+          sol (i/witness (i/= x :ns-a/x))]
       (is (= :ns-a/x (get sol x))))))
 
 (deftest namespaced-keyword-ground-test
@@ -84,7 +84,7 @@
 (deftest keyword-set-test
   (testing "universe with keyword domain"
     (let [s (i/universe #{:a :b :c})
-          sol (i/satisfy (i/and (i/contains? s :a)
+          sol (i/witness (i/and (i/contains? s :a)
                                 (i/contains? s :b)))]
       (is (contains? (get sol s) :a))
       (is (contains? (get sol s) :b)))))
@@ -101,7 +101,7 @@
 (deftest type-mismatch-error-test
   (testing "comparing keyword to integer throws at validation"
     (is (= true (throws?
-                 (i/satisfy (i/= (i/domain #{:a :b})
+                 (i/witness (i/= (i/domain #{:a :b})
                                  (i/domain (range 10)))))))))
 
 ;; ============================================================
@@ -112,7 +112,7 @@
   (testing "graph coloring with keywords"
     (let [edges [[0 1] [0 2] [1 2] [1 3] [2 4] [3 4]]
           colors (vec (repeatedly 5 #(i/domain #{:red :green :blue})))
-          sol (i/satisfy
+          sol (i/witness
                (->> edges
                     (map (fn [[u v]] (i/not= (nth colors u) (nth colors v))))
                     (apply i/and)))
@@ -125,7 +125,7 @@
 (deftest readme-feature-selection-test
   (testing "feature selection with keyword sets"
     (let [features (i/universe #{:wifi :bluetooth :nfc :gps :lte})
-          sol (i/satisfy (i/and (i/contains? features :wifi)
+          sol (i/witness (i/and (i/contains? features :wifi)
                                 (i/?> (i/contains? features :lte)
                                            (i/contains? features :gps))
                                 (i/<= (i/count features) 3)
@@ -140,7 +140,7 @@
   (testing "configuration with multiple keyword domains"
     (let [color (i/domain #{:red :blue :black})
           trim  (i/domain #{:sport :luxury :base})
-          sol (i/satisfy (i/and (i/?> (i/= trim :sport) (i/not= color :blue))
+          sol (i/witness (i/and (i/?> (i/= trim :sport) (i/not= color :blue))
                                 (i/?> (i/= trim :luxury) (i/= color :black))
                                 (i/= trim :sport)))]
       (is (= :sport (sol trim)))

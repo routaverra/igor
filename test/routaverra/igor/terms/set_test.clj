@@ -10,7 +10,7 @@
                  a (i/universe (range 12))
                  b (i/universe (range 12))]
              (get
-              (i/satisfy
+              (i/witness
                (i/and (i/= a #{1 2 3 4 5 6})
                       (i/= b #{4 5 6 7 8 9})
                       (i/= res (i/intersection a b))))
@@ -23,7 +23,7 @@
                  a (i/universe (range 12))
                  b (i/universe (range 12))]
              (get
-              (i/satisfy
+              (i/witness
                (i/and (i/= a #{1 2 3 4 5 6})
                       (i/= b #{4 5 6 7 8 9})
                       (i/= res (i/difference a b))))
@@ -36,7 +36,7 @@
                  a (i/universe (range 12))
                  b (i/universe (range 12))]
              (get
-              (i/satisfy
+              (i/witness
                (i/and (i/= a #{1 2 3 4 5 6})
                       (i/= b #{4 5 6 7 8 9})
                       (i/= res (i/sym-diff a b))))
@@ -49,7 +49,7 @@
                  a (i/universe (range 12))
                  b (i/universe (range 12))]
              (get
-              (i/satisfy
+              (i/witness
                (i/and (i/= a #{1 2 3 4 5 6})
                       (i/= b #{4 5 6 7 8 9})
                       (i/= res (i/union a b))))
@@ -62,7 +62,7 @@
                  a (i/universe (range 12))
                  b (i/universe (range 12))]
              (get
-              (i/satisfy
+              (i/witness
                (i/and (i/= a #{1 2 3 4 5 6})
                       (i/= b #{4 5 6 7 8 9})
                       (i/= res (i/subset? a b))))
@@ -73,7 +73,7 @@
                  a (i/universe (range 12))
                  b (i/universe (range 12))]
              (get
-              (i/satisfy
+              (i/witness
                (i/and (i/= a #{1 2 3})
                       (i/= b #{1 2 3 4 5 6 7 8 9})
                       (i/= res (i/subset? a b))))
@@ -86,7 +86,7 @@
                  a (i/universe (range 12))
                  b (i/universe (range 12))]
              (get
-              (i/satisfy
+              (i/witness
                (i/and (i/= a #{1 2 3 4 5 6})
                       (i/= b #{4 5 6 7 8 9})
                       (i/= res (i/superset? a b))))
@@ -97,7 +97,7 @@
                  a (i/universe (range 12))
                  b (i/universe (range 12))]
              (get
-              (i/satisfy
+              (i/witness
                (i/and (i/= a #{1 2 3 4 5 6 7 8 9})
                       (i/= b #{1 2 3})
                       (i/= res (i/superset? a b))))

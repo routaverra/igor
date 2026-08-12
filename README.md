@@ -28,15 +28,15 @@ io.github.routaverra/igor {:git/sha "6b4d550cdc6c3b58f6d62938797dbe831e3fa684"}
 (let [x (i/domain (range 10))
       y (i/domain (range 10))
       ;; State constraints: x + y = 10, x > y
-      solution (i/satisfy (i/and (i/= (i/+ x y) 10)
+      solution (i/witness (i/and (i/= (i/+ x y) 10)
                                  (i/> x y)))]
   [(solution x) (solution y)])
 ;; => [6 4]
 ```
 
-Three steps: create variables with domains, build a constraint expression, call `satisfy`. The solution is a map from your variable records to their solved values.
+Three steps: create variables with domains, build a constraint expression, call `witness`. The solution is a map from your variable records to their solved values.
 
-Igor's operators (`i/+`, `i/=`, `i/and`, etc.) shadow their `clojure.core` counterparts. When all arguments are ground, they evaluate normally (`(i/+ 1 2 3)` => `6`). When any argument is a decision variable, they build an AST node instead. Nothing is sent to MiniZinc until you call `satisfy`, `maximize`, or `minimize`.
+Igor's operators (`i/+`, `i/=`, `i/and`, etc.) shadow their `clojure.core` counterparts. When all arguments are ground, they evaluate normally (`(i/+ 1 2 3)` => `6`). When any argument is a decision variable, they build an AST node instead. Nothing is sent to MiniZinc until you call `witness`, `maximize`, or `minimize`.
 
 ## Core Concepts
 
@@ -56,11 +56,11 @@ Every decision variable is one of two things: a single value drawn from a **doma
 (i/domain (filter even? xs) {:type :int})
 ```
 
-**Solving** — `satisfy` returns one solution as `{Decision -> value}`. `satisfy-all` returns all solutions. `maximize` / `minimize` take an objective expression and a constraint:
+**Solving** — a constraint model is an intensional description of a set; the solving functions hand you that set's contents. `witness` returns a single element as `{Decision -> value}` (or `nil` if the set is empty). `elements` returns the full set of all solutions. `maximize` / `minimize` take an objective expression and a constraint:
 
 ```clojure
-(i/satisfy constraint)              ; one solution
-(i/satisfy-all constraint)          ; all solutions
+(i/witness constraint)              ; one solution
+(i/elements constraint)          ; all solutions
 (i/maximize objective constraint)   ; maximize objective
 (i/minimize objective constraint)   ; minimize objective
 ```
@@ -68,8 +68,8 @@ Every decision variable is one of two things: a single value drawn from a **doma
 All solving functions accept an options map with `{:async? true}` to return a `core.async` channel of solution maps. The channel closes when the solver finishes:
 
 ```clojure
-(i/satisfy constraint {:async? true})      ; -> chan, one solution then closes
-(i/satisfy-all constraint {:async? true})  ; -> chan, streams all solutions then closes
+(i/witness constraint {:async? true})      ; -> chan, one solution then closes
+(i/elements constraint {:async? true})  ; -> chan, streams all solutions then closes
 ```
 
 **Solution maps** — Solutions are maps keyed by the Decision records you created. Use `get` or apply the map as a function:
@@ -85,7 +85,7 @@ All solving functions accept an options map with `{:async? true}` to return a `c
 (i/validate-solution constraint solution)  ; => true/false
 ```
 
-The examples below use `solve`, a convenience that calls `satisfy` and then walks a form replacing every decision variable with its solved value — so `(i/solve constraint [x y])` returns e.g. `[3 7]` directly.
+The examples below use `solve`, a convenience that calls `witness` and then walks a form replacing every decision variable with its solved value — so `(i/solve constraint [x y])` returns e.g. `[3 7]` directly.
 
 ## Composability
 
@@ -184,7 +184,7 @@ Each letter stands for a different digit (0–9). The goal: find the unique digi
         (fn [a]
           (i/?> (i/contains? x (i/mod (i/+ a 1) 12))
             (i/not (i/contains? x (i/mod (i/+ a 2) 12))))))]
-  (get (i/satisfy cluster-free) x))
+  (get (i/witness cluster-free) x))
 ;; => e.g. #{0 1 3 4 6 7 9 10}
 ```
 
@@ -196,7 +196,7 @@ Keywords let you constrain symbolic values directly — no manual integer encodi
 ;; Graph coloring: assign colors to nodes so no adjacent pair shares a color
 (let [edges [[0 1] [0 2] [1 2] [1 3] [2 4] [3 4]]
       colors (vec (repeatedly 5 #(i/domain #{:red :green :blue})))
-      sol (i/satisfy
+      sol (i/witness
            (->> edges
                 (map (fn [[u v]] (i/not= (nth colors u) (nth colors v))))
                 (apply i/and)))]
@@ -209,7 +209,7 @@ Keywords work with sets too — `universe` infers the element type from the coll
 ```clojure
 ;; Select a subset of features with dependency constraints
 (let [features (i/universe #{:wifi :bluetooth :nfc :gps :lte})
-      sol (i/satisfy (i/and (i/contains? features :wifi)
+      sol (i/witness (i/and (i/contains? features :wifi)
                             (i/?> (i/contains? features :lte)
                                        (i/contains? features :gps))
                             (i/<= (i/count features) 3)
@@ -224,7 +224,7 @@ Different keyword variables can draw from different domains in the same problem:
 ;; Product configuration — constraints read like business rules
 (let [color (i/domain #{:red :blue :black})
       trim  (i/domain #{:sport :luxury :base})
-      sol (i/satisfy (i/and (i/?> (i/= trim :sport) (i/not= color :blue))
+      sol (i/witness (i/and (i/?> (i/= trim :sport) (i/not= color :blue))
                             (i/?> (i/= trim :luxury) (i/= color :black))
                             (i/= trim :sport)))]
   {:color (sol color) :trim (sol trim)})
@@ -301,7 +301,7 @@ You define a graph as an edge list, then apply structural constraints — paths,
 (let [a   (i/universe (range 12))
       b   (i/universe (range 12))
       res (i/universe (range 12))
-      sol (i/satisfy
+      sol (i/witness
            (i/and (i/= b #{4 5 6 7 8 9})
                   (i/= res #{4 5 6})
                   (i/= res (i/intersection a b))))]
@@ -314,7 +314,7 @@ You define a graph as an edge list, then apply structural constraints — paths,
 ```clojure
 ;; Find a set X such that {x+1 | x ∈ X} = #{1 2 3}
 (let [x   (i/universe (range 12))
-      sol (i/satisfy
+      sol (i/witness
            (i/= #{1 2 3}
                  (i/image x (fn [a] (i/+ a 1)))))]
   (sol x))
@@ -427,7 +427,7 @@ In the tables below, `T` denotes a polymorphic type and `*` denotes variadic (tw
 | `alternatives` | `(alternatives & constraints)` — returns a handle that is both a constraint and a choice extractor | Bool* | Handle | — |
 | `choice` | `(choice handle)` — the decision variable representing which branch was selected | Handle | Decision | — |
 
-The handle returned by `alternatives` is a constraint — pass it directly to `satisfy`, `and`, etc. `choice` returns the decision variable for the selected branch index. Use it to build expressions that depend on the selection, or resolve it against a solution to find out which branch was chosen:
+The handle returned by `alternatives` is a constraint — pass it directly to `witness`, `and`, etc. `choice` returns the decision variable for the selected branch index. Use it to build expressions that depend on the selection, or resolve it against a solution to find out which branch was chosen:
 
 ```clojure
 (let [x (i/domain (range 100))
@@ -438,7 +438,7 @@ The handle returned by `alternatives` is a constraint — pass it directly to `s
             (i/and (i/> x 90) (i/> y 90)))     ;; branch 1: both large
       ;; Use the choice variable to condition other constraints
       label (i/if (i/= (i/choice alt) 0) 1 2)
-      sol (i/satisfy (i/and alt (i/= label 2)))]
+      sol (i/witness (i/and alt (i/= label 2)))]
   {:branch (get sol (i/choice alt))
    :x (sol x) :y (sol y)})
 ;; => {:branch 1, :x 91, :y 91}  — forced branch 1 via label constraint
@@ -509,12 +509,12 @@ All nodes are 0-indexed.
 
 | Function | Description |
 |----------|-------------|
-| `satisfy` | `(satisfy constraint)` — one solution as `{Decision -> value}` |
-| `satisfy-all` | `(satisfy-all constraint)` — all solutions |
+| `witness` | `(witness constraint)` — one solution as `{Decision -> value}`, or `nil` if unsatisfiable |
+| `elements` | `(elements constraint)` — the set of all solutions |
 | `maximize` | `(maximize objective constraint)` — maximize objective |
 | `minimize` | `(minimize objective constraint)` — minimize objective |
 | `resolve` | `(resolve solution form)` — walks `form`, replacing decisions with solved values and evaluating igor expressions |
-| `solve` | `(solve constraint form)` — `satisfy` + `resolve` in one step; returns `nil` when unsatisfiable |
+| `solve` | `(solve constraint form)` — `witness` + `resolve` in one step; returns `nil` when unsatisfiable |
 | `validate-solution` | `(validate-solution constraint solution)` — pure-Clojure cross-check |
 | `decision?` | `(decision? x)` — true if `x` is a decision variable |
 | `unresolved?` | `(unresolved? x)` — true if `x` contains unsolved decision variables |
@@ -528,11 +528,11 @@ All nodes are 0-indexed.
 ```clojure
 ;; Debug: write generated .mzn to scratch/mzn instead of solving
 (binding [routaverra.igor.solver/*debug* true]
-  (i/satisfy constraint))
+  (i/witness constraint))
 
 ;; Validate: cross-check each MiniZinc solution in Clojure
 (binding [routaverra.igor.solver/*validate?* true]
-  (i/satisfy constraint))
+  (i/witness constraint))
 ```
 
 ## Igor vs. core.logic
@@ -542,7 +542,7 @@ Both are constraint programming tools for Clojure; they target different problem
 | | Igor | core.logic |
 |-|------|------------|
 | Engine | Compiles to MiniZinc; solves via Gecode, OR-Tools, etc. | miniKanren + CLP(FD) search in Clojure |
-| Solutions | One map via `satisfy`, all via `satisfy-all` | Lazy stream |
+| Solutions | One map via `witness`, all via `elements` | Lazy stream |
 | Types | Int, Bool, Set, Keyword (typed variables) | Untyped logic vars |
 | Arithmetic | `+` `-` `*` `/` `mod` `rem` `abs` `min` `max` `inc` `dec` `pow` | `fd/+` `fd/-` only |
 | Global constraints | `all-different`, `regular`, `cost-regular`, `table`, graph library | No |

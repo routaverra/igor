@@ -213,7 +213,7 @@
                       (i/= (i/+ send more) money)
                       (i/> s 0)
                       (i/> m 0))
-          solution (i/satisfy constraint)]
+          solution (i/witness constraint)]
       (is (true? (i/validate-solution constraint solution))))))
 
 (deftest n-queens-validation-test
@@ -227,7 +227,7 @@
                                (i/not= (nth queens i) (nth queens j))
                                (i/not= (i/abs (i/- (nth queens i) (nth queens j)))
                                         (- j i)))))
-          solution (i/satisfy constraint)]
+          solution (i/witness constraint)]
       (is (true? (i/validate-solution constraint solution))))))
 
 (deftest table-constraint-validation-test
@@ -237,7 +237,7 @@
           tuples [[0 1] [1 2] [2 3] [3 4]]
           constraint (i/and (extensional/table [x y] tuples)
                             (i/> x 1))
-          solution (i/satisfy constraint)]
+          solution (i/witness constraint)]
       (is (true? (i/validate-solution constraint solution))))))
 
 (deftest regular-constraint-validation-test
@@ -250,7 +250,7 @@
                :accept #{1}}
           vars (vec (for [_ (range 4)] (i/domain #{0 1})))
           constraint (extensional/regular vars dfa)
-          solution (i/satisfy constraint)]
+          solution (i/witness constraint)]
       (is (true? (i/validate-solution constraint solution))))))
 
 ;; ============================================================
@@ -282,6 +282,6 @@
                             (i/> x 0)
                             (i/> y 0))
           solution (binding [solver/*validate?* true]
-                     (i/satisfy constraint))]
+                     (i/witness constraint))]
       (is (some? solution))
       (is (= 10 (+ (get solution x) (get solution y)))))))

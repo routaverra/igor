@@ -73,7 +73,7 @@
 (deftest graph-dpath-test
   (testing "directed path from 0 to 6 (C major to F# major) in rising graph"
     (let [handle (i/dpath rising-graph 0 6)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           nodes (i/active-nodes handle solution)
           edges (i/active-edges handle solution)]
       (is (contains? nodes 0))
@@ -93,7 +93,7 @@
 (deftest graph-path-test
   (testing "undirected path in bidirectional graph"
     (let [handle (i/path small-bidir-graph 0 3)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           nodes (i/active-nodes handle solution)
           edges (i/active-edges handle solution)]
       (is (contains? nodes 0))
@@ -115,7 +115,7 @@
   (testing "bounded undirected path with cost"
     (let [cost (i/domain (range 100))
           handle (i/bounded-path small-weighted-bidir-graph 0 3 cost)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           cost-val (get solution cost)]
       (is (pos? cost-val)))))
 
@@ -139,7 +139,7 @@
 (deftest graph-connected-test
   (testing "connected subgraph selection"
     (let [handle (i/connected small-bidir-graph)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           nodes (i/active-nodes handle solution)
           edges (i/active-edges handle solution)]
       ;; should select some connected subgraph
@@ -156,7 +156,7 @@
           ns-vars (:ns-vars handle)
           constraint (apply i/and handle
                             (map #(i/= % true) ns-vars))
-          solution (i/satisfy constraint)
+          solution (i/witness constraint)
           nodes (i/active-nodes handle solution)]
       (is (= #{0 1 2 3} nodes)))))
 
@@ -167,7 +167,7 @@
 (deftest graph-tree-test
   (testing "spanning tree rooted at 0 in bidirectional graph"
     (let [handle (i/tree small-bidir-graph 0)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           nodes (i/active-nodes handle solution)
           edges (i/active-edges handle solution)]
       (is (contains? nodes 0))
@@ -177,7 +177,7 @@
 (deftest graph-dtree-test
   (testing "directed spanning tree (arborescence) from 0 in acyclic graph"
     (let [handle (i/dtree small-acyclic-graph 0)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           nodes (i/active-nodes handle solution)
           edges (i/active-edges handle solution)]
       (is (contains? nodes 0))
@@ -195,7 +195,7 @@
           constraint (i/and handle
                             (i/= (nth ns-vars 0) true)
                             (i/= (nth ns-vars 3) true))
-          solution (i/satisfy constraint)
+          solution (i/witness constraint)
           nodes (i/active-nodes handle solution)]
       (is (contains? nodes 0))
       (is (contains? nodes 3)))))
@@ -219,7 +219,7 @@
   (testing "directed weighted spanning tree from root"
     (let [cost (i/domain (range 1000))
           handle (i/d-weighted-spanning-tree small-weighted-graph 0 cost)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           cost-val (get solution cost)
           edges (i/active-edges handle solution)]
       (is (pos? cost-val))
@@ -235,7 +235,7 @@
     (let [;; Complete graph K5: all pairs
           g (graph/digraph 5 (for [i (range 5) j (range 5) :when (not= i j)] [i j]))
           handle (i/circuit g)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           nodes (i/active-nodes handle solution)
           edges (i/active-edges handle solution)]
       ;; All 5 nodes visited
@@ -247,7 +247,7 @@
   (testing "subcircuit on complete 5-node graph"
     (let [g (graph/digraph 5 (for [i (range 5) j (range 5) :when (not= i j)] [i j]))
           handle (i/subcircuit g)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           edges (i/active-edges handle solution)]
       ;; At least some edges selected (could be full or partial circuit)
       (is (pos? (count edges))))))
@@ -259,7 +259,7 @@
 (deftest graph-neo-riemannian-dpath-test
   (testing "rising path from C major to F# major, reconstruct from active edges"
     (let [handle (i/dpath rising-graph 0 6)
-          solution (i/satisfy handle)
+          solution (i/witness handle)
           edges (i/active-edges handle solution)
           nodes (i/active-nodes handle solution)]
       ;; Source and target in path

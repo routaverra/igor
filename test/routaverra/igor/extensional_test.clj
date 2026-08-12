@@ -37,7 +37,7 @@
                :start       0
                :accept      #{1}}
           vars (vec (repeatedly 4 #(i/domain #{0 1})))
-          solution (i/satisfy (i/regular vars dfa))]
+          solution (i/witness (i/regular vars dfa))]
       (is (some? solution))
       ;; last element must be 1
       (is (= 1 (get solution (last vars)))))))
@@ -54,7 +54,7 @@
                :start       0
                :accept      #{1}}
           vars (vec (repeatedly 3 #(i/domain #{-1 0 1})))
-          solution (i/satisfy (i/regular vars dfa))]
+          solution (i/witness (i/regular vars dfa))]
       (is (some? solution))
       ;; must end in accepting state — at least one 1 that isn't cancelled
       (let [vals (mapv #(get solution %) vars)]
@@ -92,7 +92,7 @@
                :costs       [{1 0, 2 1, 3 2}]}
           vars (vec (repeatedly 3 #(i/domain #{1 2 3})))
           cost (i/domain (range 0 10))
-          solution (i/satisfy (i/cost-regular vars cost dfa))]
+          solution (i/witness (i/cost-regular vars cost dfa))]
       (is (some? solution))
       (let [vals (mapv #(get solution %) vars)
             cost-val (get solution cost)
@@ -396,7 +396,7 @@
           inner (i/and (i/regular vars dfa)
                        (i/= (first vars) 1))
           outer (i/and inner (i/= (last vars) 0))
-          solution (i/satisfy outer)]
+          solution (i/witness outer)]
       (is (some? solution) "nested regular should not cause reification error")
       (is (= 1 (solution (first vars))) "first var forced to 1")
       (is (= 0 (solution (last vars))) "last var forced to 0")
@@ -416,7 +416,7 @@
                        (i/= (first vars) 1))
           middle (i/and inner (i/= (second vars) 0))
           outer (i/and middle (i/= (last vars) 1))
-          solution (i/satisfy outer)]
+          solution (i/witness outer)]
       (is (some? solution) "doubly-nested regular should solve")
       (is (= [1 0 1] (mapv solution vars))))))
 
@@ -428,7 +428,7 @@
           inner (i/and (i/table [x y] tuples)
                        (i/= x 3))
           outer (i/and inner (i/> y 3))
-          solution (i/satisfy outer)]
+          solution (i/witness outer)]
       (is (some? solution) "nested table should not cause reification error")
       (is (= 3 (solution x)))
       (is (= 4 (solution y))))))
@@ -438,7 +438,7 @@
     (let [w (i/domain #{:cat :dog :bird})
           s (i/domain #{:small :big})
           tuples [[:cat :small] [:dog :big] [:bird :small]]
-          solution (i/satisfy (i/table [w s] tuples))]
+          solution (i/witness (i/table [w s] tuples))]
       (is (some? solution))
       (is (contains? (set tuples) [(solution w) (solution s)]))))
 
@@ -449,7 +449,7 @@
           inner (i/and (i/table [w s] tuples)
                        (i/= w :dog))
           outer (i/and inner (i/= s :big))
-          solution (i/satisfy outer)]
+          solution (i/witness outer)]
       (is (some? solution) "nested keyword table should solve")
       (is (= :dog (solution w)))
       (is (= :big (solution s))))))

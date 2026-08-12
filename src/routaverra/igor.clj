@@ -21,17 +21,26 @@
 (def bool api/bool)
 (def bind api/bind)
 
-(defn satisfy
+(defn witness
+  "Returns a single witness — one element of the set the constraint
+   describes — as a map of {Decision -> value}, or nil when the set is empty
+   (unsatisfiable). With {:async? true}, returns a channel."
   ([term]
-   (satisfy term {}))
+   (witness term {}))
   ([term opts]
    (solver/solve opts term nil)))
 
-(defn satisfy-all
+(defn elements
+  "Returns the extension of the set the constraint describes: the set of all
+   solutions, each a map of {Decision -> value}. With {:async? true}, returns a
+   channel that streams the solutions instead."
   ([term]
-   (satisfy-all term {}))
+   (elements term {}))
   ([term opts]
-   (solver/solve (assoc opts :all? true) term nil)))
+   (let [result (solver/solve (assoc opts :all? true) term nil)]
+     (if (:async? opts)
+       result
+       (set result)))))
 
 (defn resolve
   "Walks form, replacing decision variables with solved values and evaluating
@@ -50,7 +59,7 @@
   "Satisfies the constraint and walks form, replacing every decision
    variable with its solved value. Returns nil when unsatisfiable."
   [constraint form]
-  (when-let [solution (satisfy constraint)]
+  (when-let [solution (witness constraint)]
     (resolve solution form)))
 
 (defn maximize

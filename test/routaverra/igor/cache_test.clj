@@ -177,29 +177,29 @@
 
 ;; --- solution set semantics ---
 
-(deftest satisfy-populates-cache-for-satisfy-all-test
-  (testing "satisfy adds one solution; satisfy-all merges solver results with cache"
+(deftest witness-populates-cache-for-elements-test
+  (testing "witness adds one solution; elements merges solver results with cache"
     (let [x (i/domain #{1 2 3})
-          sol (i/satisfy (i/>= x 1))]
+          sol (i/witness (i/>= x 1))]
       (is (#{1 2 3} (get sol x))))
     (let [x (i/domain #{1 2 3})
-          sols (i/satisfy-all (i/>= x 1))]
+          sols (i/elements (i/>= x 1))]
       (is (= #{1 2 3} (set (map #(get % x) sols)))))))
 
-(deftest satisfy-all-populates-cache-for-satisfy-test
-  (testing "satisfy-all populates cache; subsequent satisfy returns from cache"
+(deftest elements-populates-cache-for-witness-test
+  (testing "elements populates cache; subsequent witness returns from cache"
     (let [x (i/domain #{1 2 3})]
-      (i/satisfy-all (i/>= x 1)))
+      (i/elements (i/>= x 1)))
     (let [x (i/domain #{1 2 3})
-          sol (i/satisfy (i/>= x 1))]
+          sol (i/witness (i/>= x 1))]
       (is (#{1 2 3} (get sol x))))))
 
 ;; --- open/closed semantics ---
 
-(deftest satisfy-all-marks-complete-test
-  (testing "satisfy-all without timeout marks cache as complete"
+(deftest elements-marks-complete-test
+  (testing "elements without timeout marks cache as complete"
     (let [x (i/domain #{1 2 3})]
-      (i/satisfy-all (i/>= x 1)))
+      (i/elements (i/>= x 1)))
     ;; Check raw cache entry
     (let [x (i/domain #{1 2 3})
           key (cache/cache-key (i/>= x 1) nil {})
@@ -207,88 +207,88 @@
       (is (:complete? entry))
       (is (= 3 (clojure.core/count (:solutions entry)))))))
 
-(deftest satisfy-does-not-mark-complete-test
-  (testing "satisfy leaves cache incomplete — one solution found, not all"
+(deftest witness-does-not-mark-complete-test
+  (testing "witness leaves cache incomplete — one solution found, not all"
     (let [x (i/domain #{1 2 3})]
-      (i/satisfy (i/>= x 1)))
+      (i/witness (i/>= x 1)))
     (let [x (i/domain #{1 2 3})
           key (cache/cache-key (i/>= x 1) nil {})
           entry (cache/cache-read key)]
       (is (not (:complete? entry)))
       (is (= 1 (clojure.core/count (:solutions entry)))))))
 
-(deftest complete-satisfy-all-skips-solver-test
-  (testing "satisfy-all with complete cache returns cached set without re-solving"
+(deftest complete-elements-skips-solver-test
+  (testing "elements with complete cache returns cached set without re-solving"
     ;; First call: find all solutions, marks complete
     (let [x (i/domain #{1 2 3})
-          sols1 (i/satisfy-all (i/>= x 1))]
+          sols1 (i/elements (i/>= x 1))]
       (is (= 3 (clojure.core/count sols1))))
     ;; Second call: should return from cache (same result)
     (let [x (i/domain #{1 2 3})
-          sols2 (i/satisfy-all (i/>= x 1))]
+          sols2 (i/elements (i/>= x 1))]
       (is (= 3 (clojure.core/count sols2)))
       (is (= #{1 2 3} (set (map #(get % x) sols2)))))))
 
 (deftest incomplete-cache-triggers-re-solve-test
-  (testing "satisfy-all with incomplete cache (from satisfy) re-solves and completes"
-    ;; satisfy adds one solution, incomplete
+  (testing "elements with incomplete cache (from witness) re-solves and completes"
+    ;; witness adds one solution, incomplete
     (let [x (i/domain #{1 2 3})]
-      (i/satisfy (i/>= x 1)))
-    ;; satisfy-all should re-solve because cache is not complete
+      (i/witness (i/>= x 1)))
+    ;; elements should re-solve because cache is not complete
     (let [x (i/domain #{1 2 3})
-          sols (i/satisfy-all (i/>= x 1))]
+          sols (i/elements (i/>= x 1))]
       (is (= #{1 2 3} (set (map #(get % x) sols))))
       ;; Now cache should be marked complete
       (let [key (cache/cache-key (i/>= x 1) nil {})
             entry (cache/cache-read key)]
         (is (:complete? entry))))))
 
-(deftest timeout-satisfy-all-accumulates-test
-  (testing "satisfy-all with timeout collects partial results; subsequent call merges"
+(deftest timeout-elements-accumulates-test
+  (testing "elements with timeout collects partial results; subsequent call merges"
     ;; We can't deterministically test timing, but we can verify that
-    ;; calling satisfy-all twice produces at least as many solutions as once
+    ;; calling elements twice produces at least as many solutions as once
     (let [make (fn [] (let [x (i/domain #{1 2 3 4 5})] [x (i/>= x 1)]))
           [x1 c1] (make)
-          sols1 (i/satisfy-all c1)
+          sols1 (i/elements c1)
           count1 (clojure.core/count sols1)
           ;; Second call merges with cache
           [x2 c2] (make)
-          sols2 (i/satisfy-all c2)
+          sols2 (i/elements c2)
           count2 (clojure.core/count sols2)]
       (is (>= count2 count1))
       (is (= 5 count2)))))
 
-;; --- end-to-end: satisfy (sync) ---
+;; --- end-to-end: witness (sync) ---
 
-(deftest satisfy-cache-hit-test
+(deftest witness-cache-hit-test
   (let [solve-and-check (fn []
                           (let [x (i/domain (range 10))
                                 y (i/domain (range 10))
                                 constraint (i/and (i/= x 3) (i/= y 7))
-                                solution (i/satisfy constraint)]
+                                solution (i/witness constraint)]
                             [(get solution x) (get solution y)]))]
     (is (= [3 7] (solve-and-check)))
     (is (= [3 7] (solve-and-check)))))
 
-(deftest satisfy-cache-miss-on-different-problem-test
+(deftest witness-cache-miss-on-different-problem-test
   (let [x (i/domain (range 10))
-        sol-a (i/satisfy (i/= x 3))
-        sol-b (i/satisfy (i/= x 7))]
+        sol-a (i/witness (i/= x 3))
+        sol-b (i/witness (i/= x 7))]
     (is (= 3 (get sol-a x)))
     (is (= 7 (get sol-b x)))))
 
 (deftest cache-disabled-test
   (let [x (i/domain (range 10))
         constraint (i/= x 5)]
-    (i/satisfy constraint)
+    (i/witness constraint)
     (binding [cache/*enabled* false]
-      (is (= 5 (get (i/satisfy constraint) x))))))
+      (is (= 5 (get (i/witness constraint) x))))))
 
 (deftest clear-cache-test
   (testing "clear! removes all cached entries; subsequent solve re-runs solver"
     ;; Populate cache
     (let [x (i/domain #{1 2 3})]
-      (i/satisfy-all (i/>= x 1)))
+      (i/elements (i/>= x 1)))
     ;; Verify cache is populated
     (let [x (i/domain #{1 2 3})
           key (cache/cache-key (i/>= x 1) nil {})]
@@ -301,7 +301,7 @@
       (is (nil? (cache/cache-read key))))
     ;; Solve still works after clear
     (let [x (i/domain #{1 2 3})
-          sol (i/satisfy (i/>= x 1))]
+          sol (i/witness (i/>= x 1))]
       (is (#{1 2 3} (get sol x))))))
 
 ;; --- end-to-end: decision types ---
@@ -309,7 +309,7 @@
 (deftest cache-bool-test
   (let [solve-and-check (fn []
                           (let [b (i/bool)
-                                sol (i/satisfy (i/= b true))]
+                                sol (i/witness (i/= b true))]
                             (get sol b)))]
     (is (= true (solve-and-check)))
     (is (= true (solve-and-check)))))
@@ -317,7 +317,7 @@
 (deftest cache-set-test
   (let [solve-and-check (fn []
                           (let [s (i/universe #{1 2 3})
-                                sol (i/satisfy (i/= s #{1 2}))]
+                                sol (i/witness (i/= s #{1 2}))]
                             (get sol s)))]
     (is (= #{1 2} (solve-and-check)))
     (is (= #{1 2} (solve-and-check)))))
@@ -325,7 +325,7 @@
 (deftest cache-keyword-test
   (let [solve-and-check (fn []
                           (let [k (i/domain [:red :green :blue])
-                                sol (i/satisfy (i/= k :red))]
+                                sol (i/witness (i/= k :red))]
                             (get sol k)))]
     (is (= :red (solve-and-check)))
     (is (= :red (solve-and-check)))))
@@ -357,12 +357,12 @@
     (is (= 10 (get max-sol x1)))
     (is (= 1 (get min-sol x2)))))
 
-;; --- end-to-end: satisfy-all (sync) ---
+;; --- end-to-end: elements (sync) ---
 
-(deftest satisfy-all-cached-test
+(deftest elements-cached-test
   (let [solve-and-check (fn []
                           (let [x (i/domain #{1 2 3})
-                                sols (i/satisfy-all (i/>= x 1))]
+                                sols (i/elements (i/>= x 1))]
                             (sort (map #(get % x) sols))))]
     (is (= [1 2 3] (solve-and-check)))
     ;; Second call: complete cache → returns from cache
@@ -370,10 +370,10 @@
 
 ;; --- end-to-end: async ---
 
-(deftest async-satisfy-cached-test
+(deftest async-witness-cached-test
   (let [solve-and-check (fn []
                           (let [x (i/domain #{1 2 3})
-                                ch (i/satisfy (i/= x 2) {:async? true})
+                                ch (i/witness (i/= x 2) {:async? true})
                                 sol (async/alt!! ch ([v] v)
                                                  (async/timeout 10000) :timeout)]
                             (is (not= :timeout sol))
@@ -381,22 +381,22 @@
     (is (= 2 (solve-and-check)))
     (is (= 2 (solve-and-check)))))
 
-(deftest async-satisfy-populates-cache-for-sync-test
+(deftest async-witness-populates-cache-for-sync-test
   (let [x (i/domain (range 10))
-        ch (i/satisfy (i/= x 5) {:async? true})
+        ch (i/witness (i/= x 5) {:async? true})
         sol (async/alt!! ch ([v] v)
                          (async/timeout 10000) :timeout)]
     (is (= 5 (get sol x))))
   (let [x (i/domain (range 10))
-        sol (i/satisfy (i/= x 5))]
+        sol (i/witness (i/= x 5))]
     (is (= 5 (get sol x)))))
 
-(deftest async-satisfy-all-emits-cached-then-new-test
-  (testing "async satisfy-all emits cached solutions first, then new ones"
+(deftest async-elements-emits-cached-then-new-test
+  (testing "async elements emits cached solutions first, then new ones"
     (let [x (i/domain #{1 2 3})]
-      (i/satisfy (i/= x 2)))
+      (i/witness (i/= x 2)))
     (let [x (i/domain #{1 2 3})
-          ch (i/satisfy-all (i/>= x 1) {:async? true})
+          ch (i/elements (i/>= x 1) {:async? true})
           sols (async/<!! (async/go-loop [acc []]
                             (let [[v _] (async/alts! [ch (async/timeout 10000)])]
                               (if v
@@ -404,10 +404,10 @@
                                 acc))))]
       (is (= #{1 2 3} (set (map #(get % x) sols)))))))
 
-(deftest async-satisfy-all-cached-test
+(deftest async-elements-cached-test
   (let [solve-and-check (fn []
                           (let [x (i/domain #{1 2 3})
-                                ch (i/satisfy-all (i/>= x 1) {:async? true})
+                                ch (i/elements (i/>= x 1) {:async? true})
                                 sols (async/<!! (async/go-loop [acc []]
                                                   (let [[v _] (async/alts! [ch (async/timeout 10000)])]
                                                     (if v
