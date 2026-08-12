@@ -879,7 +879,7 @@
                    (i/?> (i/= verb :guards)
                               (i/contains? inanimate object)))]
       ;; Count all valid sentences
-      (let [solutions (i/elements grammar)
+      (let [solutions (i/->set grammar)
             sentences (map (fn [sol] [(sol subject) (sol verb) (sol object)]) solutions)]
         ;; 3 animate subjects x 4 verbs x 5 objects (minus self) = 60 base
         ;; but :fears restricts object to 2 animate others = 3*1*2 = 6

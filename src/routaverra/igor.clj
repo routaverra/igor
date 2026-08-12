@@ -13,6 +13,7 @@
             [routaverra.igor.extensional :as extensional]
             [routaverra.igor.alternatives :as alternatives]
             [routaverra.igor.cache :as cache]
+            [clojure.core.async :as async]
             [clojure.walk :as walk]))
 
 (def fresh api/fresh)
@@ -21,26 +22,66 @@
 (def bool api/bool)
 (def bind api/bind)
 
+;; --- Solving ---
+;;
+;; A constraint model is an intensional description of a set. `witness`,
+;; `maximize`, and `minimize` return a single element (blocking); `->seq`,
+;; `->set`, and `->chan` coerce the whole set into a Clojure collection.
+;; `core.async` is confined to `->chan`.
+
 (defn witness
-  "Returns a single witness — one element of the set the constraint
-   describes — as a map of {Decision -> value}, or nil when the set is empty
-   (unsatisfiable). With {:async? true}, returns a channel."
+  "Returns a single witness — one element of the set the constraint describes —
+   as a map of {Decision -> value}, or nil when the set is empty
+   (unsatisfiable). Blocking."
   ([term]
    (witness term {}))
   ([term opts]
-   (solver/solve opts term nil)))
+   (solver/witness opts term nil)))
 
-(defn elements
-  "Returns the extension of the set the constraint describes: the set of all
-   solutions, each a map of {Decision -> value}. With {:async? true}, returns a
-   channel that streams the solutions instead."
+(defn ->seq
+  "Returns a lazy seq of every element of the set the constraint describes, in
+   solver order. Each element is a solution map of {Decision -> value}.
+
+   With {:maximize obj} or {:minimize obj} in opts, streams the solver's
+   improving best-so-far trajectory for that objective; the last element is the
+   optimum (`maximize`/`minimize` are the intended spelling for just the optimum)."
   ([term]
-   (elements term {}))
+   (->seq term {}))
   ([term opts]
-   (let [result (solver/solve (assoc opts :all? true) term nil)]
-     (if (:async? opts)
-       result
-       (set result)))))
+   (let [objective (clojure.core/or (:maximize opts) (:minimize opts))
+         direction (clojure.core/cond
+                     (:maximize opts) :maximize
+                     (:minimize opts) :minimize
+                     :else            nil)]
+     (solver/solution-seq (cond-> (assoc opts :all? true)
+                            direction (assoc :direction direction))
+                          term objective))))
+
+(defn ->set
+  "Returns the extension of the set the constraint describes: a realized
+   hash-set of every solution, each a map of {Decision -> value}."
+  ([term]
+   (->set term {}))
+  ([term opts]
+   (set (->seq term opts))))
+
+(defn ->chan
+  "Returns a core.async channel that streams every element of the set the
+   constraint describes, then closes. A solver error is delivered on the channel
+   as a {:routaverra.igor.adapter/error <message>} value. The only execution
+   surface that touches core.async."
+  ([term]
+   (->chan term {}))
+  ([term opts]
+   (let [ch (async/chan)]
+     (async/thread
+       (try
+         (doseq [sol (->seq term opts)]
+           (async/>!! ch sol))
+         (catch Throwable t
+           (async/>!! ch {:routaverra.igor.adapter/error (.getMessage t)})))
+       (async/close! ch))
+     ch)))
 
 (defn resolve
   "Walks form, replacing decision variables with solved values and evaluating
@@ -63,16 +104,20 @@
     (resolve solution form)))
 
 (defn maximize
+  "Returns the element of the set that maximizes the objective expression, as a
+   solution map, or nil when the set is empty. A blocking sibling of `witness`."
   ([obj constraint]
    (maximize obj constraint {}))
   ([obj constraint opts]
-   (solver/solve opts constraint obj)))
+   (last (solver/solution-seq (assoc opts :all? false :direction :maximize) constraint obj))))
 
 (defn minimize
+  "Returns the element of the set that minimizes the objective expression, as a
+   solution map, or nil when the set is empty. A blocking sibling of `witness`."
   ([obj constraint]
    (minimize obj constraint {}))
   ([obj constraint opts]
-   (solver/solve (assoc opts :direction :minimize) constraint obj)))
+   (last (solver/solution-seq (assoc opts :all? false :direction :minimize) constraint obj))))
 
 (def decision? api/decision?)
 

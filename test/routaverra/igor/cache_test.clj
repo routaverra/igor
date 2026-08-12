@@ -183,13 +183,13 @@
           sol (i/witness (i/>= x 1))]
       (is (#{1 2 3} (get sol x))))
     (let [x (i/domain #{1 2 3})
-          sols (i/elements (i/>= x 1))]
+          sols (i/->set (i/>= x 1))]
       (is (= #{1 2 3} (set (map #(get % x) sols)))))))
 
 (deftest elements-populates-cache-for-witness-test
   (testing "elements populates cache; subsequent witness returns from cache"
     (let [x (i/domain #{1 2 3})]
-      (i/elements (i/>= x 1)))
+      (i/->set (i/>= x 1)))
     (let [x (i/domain #{1 2 3})
           sol (i/witness (i/>= x 1))]
       (is (#{1 2 3} (get sol x))))))
@@ -199,7 +199,7 @@
 (deftest elements-marks-complete-test
   (testing "elements without timeout marks cache as complete"
     (let [x (i/domain #{1 2 3})]
-      (i/elements (i/>= x 1)))
+      (i/->set (i/>= x 1)))
     ;; Check raw cache entry
     (let [x (i/domain #{1 2 3})
           key (cache/cache-key (i/>= x 1) nil {})
@@ -221,11 +221,11 @@
   (testing "elements with complete cache returns cached set without re-solving"
     ;; First call: find all solutions, marks complete
     (let [x (i/domain #{1 2 3})
-          sols1 (i/elements (i/>= x 1))]
+          sols1 (i/->set (i/>= x 1))]
       (is (= 3 (clojure.core/count sols1))))
     ;; Second call: should return from cache (same result)
     (let [x (i/domain #{1 2 3})
-          sols2 (i/elements (i/>= x 1))]
+          sols2 (i/->set (i/>= x 1))]
       (is (= 3 (clojure.core/count sols2)))
       (is (= #{1 2 3} (set (map #(get % x) sols2)))))))
 
@@ -236,7 +236,7 @@
       (i/witness (i/>= x 1)))
     ;; elements should re-solve because cache is not complete
     (let [x (i/domain #{1 2 3})
-          sols (i/elements (i/>= x 1))]
+          sols (i/->set (i/>= x 1))]
       (is (= #{1 2 3} (set (map #(get % x) sols))))
       ;; Now cache should be marked complete
       (let [key (cache/cache-key (i/>= x 1) nil {})
@@ -249,11 +249,11 @@
     ;; calling elements twice produces at least as many solutions as once
     (let [make (fn [] (let [x (i/domain #{1 2 3 4 5})] [x (i/>= x 1)]))
           [x1 c1] (make)
-          sols1 (i/elements c1)
+          sols1 (i/->set c1)
           count1 (clojure.core/count sols1)
           ;; Second call merges with cache
           [x2 c2] (make)
-          sols2 (i/elements c2)
+          sols2 (i/->set c2)
           count2 (clojure.core/count sols2)]
       (is (>= count2 count1))
       (is (= 5 count2)))))
@@ -288,7 +288,7 @@
   (testing "clear! removes all cached entries; subsequent solve re-runs solver"
     ;; Populate cache
     (let [x (i/domain #{1 2 3})]
-      (i/elements (i/>= x 1)))
+      (i/->set (i/>= x 1)))
     ;; Verify cache is populated
     (let [x (i/domain #{1 2 3})
           key (cache/cache-key (i/>= x 1) nil {})]
@@ -362,70 +362,56 @@
 (deftest elements-cached-test
   (let [solve-and-check (fn []
                           (let [x (i/domain #{1 2 3})
-                                sols (i/elements (i/>= x 1))]
+                                sols (i/->set (i/>= x 1))]
                             (sort (map #(get % x) sols))))]
     (is (= [1 2 3] (solve-and-check)))
     ;; Second call: complete cache → returns from cache
     (is (= [1 2 3] (solve-and-check)))))
 
-;; --- end-to-end: async ---
+;; --- end-to-end: ->chan (core.async surface) ---
 
-(deftest async-witness-cached-test
+(defn- drain-chan
+  "Block collecting every value off ch until it closes (or a timeout)."
+  [ch]
+  (async/<!! (async/go-loop [acc []]
+               (let [[v _] (async/alts! [ch (async/timeout 10000)])]
+                 (if v (recur (conj acc v)) acc)))))
+
+(deftest chan-cached-test
   (let [solve-and-check (fn []
                           (let [x (i/domain #{1 2 3})
-                                ch (i/witness (i/= x 2) {:async? true})
-                                sol (async/alt!! ch ([v] v)
-                                                 (async/timeout 10000) :timeout)]
-                            (is (not= :timeout sol))
-                            (get sol x)))]
-    (is (= 2 (solve-and-check)))
-    (is (= 2 (solve-and-check)))))
+                                sols (drain-chan (i/->chan (i/= x 2)))]
+                            (map #(get % x) sols)))]
+    (is (= [2] (solve-and-check)))
+    (is (= [2] (solve-and-check)))))
 
-(deftest async-witness-populates-cache-for-sync-test
+(deftest chan-populates-cache-for-witness-test
   (let [x (i/domain (range 10))
-        ch (i/witness (i/= x 5) {:async? true})
-        sol (async/alt!! ch ([v] v)
-                         (async/timeout 10000) :timeout)]
-    (is (= 5 (get sol x))))
+        sols (drain-chan (i/->chan (i/= x 5)))]
+    (is (= [5] (map #(get % x) sols))))
   (let [x (i/domain (range 10))
         sol (i/witness (i/= x 5))]
     (is (= 5 (get sol x)))))
 
-(deftest async-elements-emits-cached-then-new-test
-  (testing "async elements emits cached solutions first, then new ones"
+(deftest chan-emits-cached-then-new-test
+  (testing "->chan emits cached solutions first, then new ones"
     (let [x (i/domain #{1 2 3})]
       (i/witness (i/= x 2)))
     (let [x (i/domain #{1 2 3})
-          ch (i/elements (i/>= x 1) {:async? true})
-          sols (async/<!! (async/go-loop [acc []]
-                            (let [[v _] (async/alts! [ch (async/timeout 10000)])]
-                              (if v
-                                (recur (conj acc v))
-                                acc))))]
+          sols (drain-chan (i/->chan (i/>= x 1)))]
       (is (= #{1 2 3} (set (map #(get % x) sols)))))))
 
-(deftest async-elements-cached-test
+(deftest chan-cached-elements-test
   (let [solve-and-check (fn []
                           (let [x (i/domain #{1 2 3})
-                                ch (i/elements (i/>= x 1) {:async? true})
-                                sols (async/<!! (async/go-loop [acc []]
-                                                  (let [[v _] (async/alts! [ch (async/timeout 10000)])]
-                                                    (if v
-                                                      (recur (conj acc v))
-                                                      acc))))]
+                                sols (drain-chan (i/->chan (i/>= x 1)))]
                             (sort (map #(get % x) sols))))]
     (is (= [1 2 3] (solve-and-check)))
     (is (= [1 2 3] (solve-and-check)))))
 
-(deftest async-minimize-cached-test
+(deftest minimize-cached-test
   (let [solve-and-check (fn []
-                          (let [x (i/domain (range 1 11))
-                                ch (i/minimize x (i/>= x 0) {:async? true})
-                                sol (async/<!! (async/go-loop [last-sol nil]
-                                                 (let [[v _] (async/alts! [ch (async/timeout 10000)])]
-                                                   (if v
-                                                     (recur v)
-                                                     last-sol))))]
-                            (get sol x)))]
+                          (let [x (i/domain (range 1 11))]
+                            (get (i/minimize x (i/>= x 0)) x)))]
     (is (= 1 (solve-and-check)))
     (is (= 1 (solve-and-check)))))

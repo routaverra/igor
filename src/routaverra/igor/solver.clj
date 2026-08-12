@@ -6,8 +6,6 @@
             [routaverra.igor.cache :as cache]
             [clojure.string :as string]
             [clojure.spec.alpha :as spec]
-            [clojure.core.async :as async]
-            [routaverra.igor.utils.log :as log]
             [routaverra.igor.adapter :as adapter]
             [routaverra.igor.utils.string :refer [>>]]))
 
@@ -168,10 +166,10 @@
 (def ^:dynamic *flatten?* true)
 
 (defn- solve-mzn
-  "Generate MiniZinc and invoke the solver. Returns adapter result map:
-   sync → {:result <solution-map | nil | vec-of-maps>, :complete? bool}
-   async → {:chan <core.async channel>, :complete? <promise of bool>}"
-  [{:keys [all? async?] :as opts} constraint objective]
+  "Generate MiniZinc and invoke the solver. In *debug* mode returns the generated
+   model string; otherwise returns the adapter's lazy solution source:
+     {:solutions <lazy seq of solution maps> :complete? <promise> :error <promise>}"
+  [{:keys [all?] :as opts} constraint objective]
   (let [model-decisions (api/merge-with-key
                          api/intersect-domains
                          (api/cacheing-decisions constraint)
@@ -249,83 +247,83 @@
                              (fn [out-str]
                                (binding [*keyword-lookup* kw-lookup]
                                  (detranspile merged-decisions out-str))))]
-        ((if async? adapter/call-async adapter/call-sync)
-         all? mzn detranspile-fn :timeout-ms (:timeout-ms opts))))))
+        (adapter/minizinc-solution-seq (adapter/env)
+                                       all? mzn detranspile-fn
+                                       {:timeout-ms (:timeout-ms opts)})))))
 
-(defn- cache-hit-chan
-  "Return a channel that emits the given solutions then closes."
-  [solutions]
-  (let [ch (async/chan)]
-    (async/go
-      (doseq [sol solutions]
-        (async/>! ch sol))
-      (async/close! ch))
-    ch))
+(defn- check-model [constraint objective direction]
+  (assert (some? constraint))
+  (assert (contains? (protocols/codomain constraint) types/Bool))
+  (assert (or (nil? objective) (contains? (protocols/codomain objective) types/Numeric)))
+  (assert (or (nil? direction) (#{:maximize :minimize} direction))))
 
-(defn solve [{:keys [all? async? direction] :as opts}
-             constraint
-             objective]
-  {:pre [(some? constraint)
-         (contains? (protocols/codomain constraint) types/Bool)
-         (or (nil? objective) (contains? (protocols/codomain objective) types/Numeric))
-         (or (nil? direction) (#{:maximize :minimize} direction))]}
-  (let [decisions  (when-not *debug* (cache/decisions-for constraint objective))
-        cached     (when decisions (cache/lookup-solutions constraint objective opts))
-        solutions  (:solutions cached)
-        complete?  (:complete? cached)]
-    (cond
-      ;; Non-all with cached solution: return one immediately
-      (and (seq solutions) (not all?))
-      (let [sol (cache/values->solution decisions (first solutions))]
-        (if async?
-          (cache-hit-chan [sol])
-          sol))
+(defn- cache-lookup
+  "Read the cache for this model. Returns {:decisions ds :cached-vals #{...}|nil
+   :complete? bool}. :decisions is nil in *debug* mode (cache bypassed)."
+  [opts constraint objective]
+  (let [decisions (when-not *debug* (cache/decisions-for constraint objective))
+        cached    (when decisions (cache/lookup-solutions constraint objective opts))]
+    {:decisions   decisions
+     :cached-vals (:solutions cached)
+     :complete?   (:complete? cached)}))
 
-      ;; All with complete cache: return full set, no re-solve needed
-      (and (seq solutions) all? complete?)
-      (let [sols (mapv #(cache/values->solution decisions %) solutions)]
-        (if async?
-          (cache-hit-chan sols)
-          sols))
+(defn solution-seq
+  "Cache-aware lazy seq of solution maps for constraint (+ optional objective).
 
-      ;; Need to invoke the solver
-      :else
-      (let [solver-result (solve-mzn opts constraint objective)]
-        (if *debug*
-          solver-result
-          (if async?
-            ;; Async: emit cached solutions first, then new solver results (deduped)
-            (let [{solver-chan :chan solver-complete? :complete?} solver-result
-                  out-ch (async/chan)]
-              (async/go
-                (when all?
-                  (doseq [vals solutions]
-                    (async/>! out-ch (cache/values->solution decisions vals))))
-                (loop [seen (or solutions #{})
-                       errored? false]
-                  (if-let [v (async/<! solver-chan)]
-                    (if (and (map? v) (contains? v :routaverra.igor.adapter/error))
-                      (do (async/>! out-ch v)
-                          (recur seen true))
-                      (let [vals (cache/solution->values decisions v)]
-                        (when-not (contains? seen vals)
-                          (async/>! out-ch v))
-                        (recur (conj seen vals) errored?)))
-                    (do
-                      (when-not errored?
-                        (cache/add-solutions! constraint objective opts
-                          seen @solver-complete?))
-                      (async/close! out-ch)))))
-              out-ch)
-            ;; Sync
-            (let [{solver-output :result mzn-complete? :complete?} solver-result]
-              (if all?
-                (let [new-vals (set (map #(cache/solution->values decisions %) solver-output))
-                      all-entry (cache/add-solutions! constraint objective opts
-                                  new-vals mzn-complete?)]
-                  (mapv #(cache/values->solution decisions %) (:solutions all-entry)))
-                (do
-                  (when solver-output
-                    (cache/add-solutions! constraint objective opts
-                      #{(cache/solution->values decisions solver-output)} mzn-complete?))
-                  solver-output)))))))))
+   Emits any cached solutions first, then fresh, deduped solver solutions. On
+   natural end-of-stream (full realization) it writes the merged solution set to
+   the cache with the solver's completeness flag; partial realization writes
+   nothing. Realizing past a solver error throws an ex-info.
+
+   This is the single primitive under ->seq/->set/->chan and maximize/minimize."
+  [{:keys [direction] :as opts} constraint objective]
+  (check-model constraint objective direction)
+  (if *debug*
+    (solve-mzn opts constraint objective)
+    (let [{:keys [decisions cached-vals complete?]} (cache-lookup opts constraint objective)]
+      (if (and (seq cached-vals) complete?)
+        ;; Complete cache: hand back the known set with no solver invocation.
+        (map #(cache/values->solution decisions %) cached-vals)
+        (let [{:keys [solutions error] solver-complete? :complete?}
+              (solve-mzn opts constraint objective)
+              fresh (fn fresh [ss seen]
+                      (lazy-seq
+                       (if (seq ss)
+                         (let [sol  (first ss)
+                               vals (cache/solution->values decisions sol)]
+                           (if (contains? seen vals)
+                             (fresh (rest ss) seen)
+                             (cons sol (fresh (rest ss) (conj seen vals)))))
+                         ;; End-of-stream: surface errors, then persist the set.
+                         (do
+                           (when-let [e (deref error)]
+                             (throw (ex-info e {})))
+                           (cache/add-solutions! constraint objective opts
+                                                 seen (deref solver-complete?))
+                           nil))))]
+          (concat (map #(cache/values->solution decisions %) cached-vals)
+                  (fresh solutions (set cached-vals))))))))
+
+(defn witness
+  "First solution map for constraint (or nil when unsatisfiable). Blocking.
+
+   Returns a cached solution when one is known; otherwise runs the solver, takes
+   the first solution, and records it — leaving the cache entry incomplete, since
+   only one element of the set was demanded."
+  [opts constraint objective]
+  (check-model constraint objective (:direction opts))
+  (if *debug*
+    (solve-mzn (assoc opts :all? false) constraint objective)
+    (let [{:keys [decisions cached-vals]} (cache-lookup opts constraint objective)]
+      (if (seq cached-vals)
+        (cache/values->solution decisions (first cached-vals))
+        (let [{:keys [solutions error]} (solve-mzn (assoc opts :all? false) constraint objective)]
+          (if-let [sol (first solutions)]
+            (do
+              (cache/add-solutions! constraint objective opts
+                                    #{(cache/solution->values decisions sol)} false)
+              sol)
+            ;; No solution: the seq is exhausted, so the error promise is set.
+            (do (when-let [e (deref error)]
+                  (throw (ex-info e {})))
+                nil)))))))

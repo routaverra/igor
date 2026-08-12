@@ -56,21 +56,29 @@ Every decision variable is one of two things: a single value drawn from a **doma
 (i/domain (filter even? xs) {:type :int})
 ```
 
-**Solving** — a constraint model is an intensional description of a set; the solving functions hand you that set's contents. `witness` returns a single element as `{Decision -> value}` (or `nil` if the set is empty). `elements` returns the full set of all solutions. `maximize` / `minimize` take an objective expression and a constraint:
+**Solving** — a constraint model is an intensional description of a set. Two families give you that set's contents. `witness`, `maximize`, and `minimize` are blocking siblings that return a *single element* as `{Decision -> value}` (or `nil` if the set is empty):
 
 ```clojure
-(i/witness constraint)              ; one solution
-(i/elements constraint)          ; all solutions
-(i/maximize objective constraint)   ; maximize objective
-(i/minimize objective constraint)   ; minimize objective
+(i/witness constraint)              ; some element
+(i/maximize objective constraint)   ; the element maximizing objective
+(i/minimize objective constraint)   ; the element minimizing objective
 ```
 
-All solving functions accept an options map with `{:async? true}` to return a `core.async` channel of solution maps. The channel closes when the solver finishes:
+`->seq`, `->set`, and `->chan` *coerce the whole set* into a Clojure collection:
 
 ```clojure
-(i/witness constraint {:async? true})      ; -> chan, one solution then closes
-(i/elements constraint {:async? true})  ; -> chan, streams all solutions then closes
+(i/->seq constraint)   ; lazy seq of all elements, in solver order
+(i/->set constraint)   ; realized hash-set of all elements
+(i/->chan constraint)  ; core.async channel of all elements, then closes
 ```
+
+The coercers are lazy over one underlying solution sequence — `(first (i/->seq c))` pulls a single solution without enumerating the rest. Optimization rides in the options map rather than in separate streaming functions, so `->seq`/`->chan` can stream the solver's improving best-so-far trajectory (the last element is the optimum):
+
+```clojure
+(i/->seq constraint {:maximize objective})  ; best-so-far, lazy; (last ..) == (maximize objective constraint)
+```
+
+`core.async` is confined to `->chan`; the seq path never touches it.
 
 **Solution maps** — Solutions are maps keyed by the Decision records you created. Use `get` or apply the map as a function:
 
@@ -509,10 +517,12 @@ All nodes are 0-indexed.
 
 | Function | Description |
 |----------|-------------|
-| `witness` | `(witness constraint)` — one solution as `{Decision -> value}`, or `nil` if unsatisfiable |
-| `elements` | `(elements constraint)` — the set of all solutions |
-| `maximize` | `(maximize objective constraint)` — maximize objective |
-| `minimize` | `(minimize objective constraint)` — minimize objective |
+| `witness` | `(witness constraint)` — one element as `{Decision -> value}`, or `nil` if unsatisfiable (blocking) |
+| `maximize` | `(maximize objective constraint)` — the element maximizing objective (blocking) |
+| `minimize` | `(minimize objective constraint)` — the element minimizing objective (blocking) |
+| `->seq` | `(->seq constraint)` — lazy seq of all elements, in solver order |
+| `->set` | `(->set constraint)` — realized hash-set of all elements |
+| `->chan` | `(->chan constraint)` — `core.async` channel of all elements, then closes |
 | `resolve` | `(resolve solution form)` — walks `form`, replacing decisions with solved values and evaluating igor expressions |
 | `solve` | `(solve constraint form)` — `witness` + `resolve` in one step; returns `nil` when unsatisfiable |
 | `validate-solution` | `(validate-solution constraint solution)` — pure-Clojure cross-check |
@@ -523,7 +533,9 @@ All nodes are 0-indexed.
 
 | Option | Description |
 |--------|-------------|
-| `:async?` | Return a `core.async` channel |
+| `:maximize` | Objective expression to maximize (for `->seq`/`->set`/`->chan`) |
+| `:minimize` | Objective expression to minimize (for `->seq`/`->set`/`->chan`) |
+| `:timeout-ms` | Wall-clock solver time limit in milliseconds; partial results accumulate in the cache |
 
 ```clojure
 ;; Debug: write generated .mzn to scratch/mzn instead of solving
@@ -542,7 +554,7 @@ Both are constraint programming tools for Clojure; they target different problem
 | | Igor | core.logic |
 |-|------|------------|
 | Engine | Compiles to MiniZinc; solves via Gecode, OR-Tools, etc. | miniKanren + CLP(FD) search in Clojure |
-| Solutions | One map via `witness`, all via `elements` | Lazy stream |
+| Solutions | One map via `witness`; all via `->seq` (genuine lazy stream), `->set`, or `->chan` | Lazy stream |
 | Types | Int, Bool, Set, Keyword (typed variables) | Untyped logic vars |
 | Arithmetic | `+` `-` `*` `/` `mod` `rem` `abs` `min` `max` `inc` `dec` `pow` | `fd/+` `fd/-` only |
 | Global constraints | `all-different`, `regular`, `cost-regular`, `table`, graph library | No |
