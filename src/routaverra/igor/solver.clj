@@ -7,7 +7,14 @@
             [clojure.string :as string]
             [clojure.spec.alpha :as spec]
             [routaverra.igor.adapter :as adapter]
-            [routaverra.igor.utils.string :refer [>>]]))
+            [routaverra.igor.utils.string :refer [>>]]
+            [routaverra.igor.native.engine :as native]))
+
+(def ^:dynamic *solver*
+  "Which backend solves. :minizinc (default) compiles to MiniZinc and shells
+   out; :native runs the pure-Clojure propagator engine in
+   routaverra.igor.native. Overridable per call via the :solver opt."
+  :minizinc)
 
 (def ^:dynamic *debug* false)
 (def ^:dynamic *validate?* false)
@@ -271,6 +278,45 @@
                                        all? mzn detranspile-fn
                                        {:timeout-ms (:timeout-ms opts)})))))
 
+(defn- resolve-backend
+  "Pins the effective backend into opts so every downstream consumer — the cache
+   key included — agrees on which solver produced a result. Without this, a
+   dynamically-bound *solver* would be invisible to cache-key, which would then
+   file native results under the MiniZinc key."
+  [opts]
+  (assoc opts :solver (get opts :solver *solver*)))
+
+(defn- solve-native
+  "Native backend: run the propagator engine and adapt its result to the same
+   solution-source shape solve-mzn returns, so solution-seq/witness stay
+   backend-agnostic:
+     {:solutions <seq of solution maps> :complete? <promise> :error <promise>}
+
+   The engine searches exhaustively in-process, so an :all? search that returns
+   is complete by construction; a single-solution search is not."
+  [{:keys [all?] :as opts} constraint objective]
+  (let [model     (prepare-model opts constraint objective)
+        result    (native/solve-native-sync opts model)
+        solutions (cond
+                    (nil? result) []
+                    all?          (vec result)
+                    :else         [result])]
+    {:solutions solutions
+     :complete? (doto (promise) (deliver (boolean all?)))
+     :error     (doto (promise) (deliver nil))}))
+
+(defn- solution-source
+  "Dispatch to the configured backend, returning a solution source map.
+   `*debug*` is MiniZinc-specific (it dumps generated .mzn) and is handled by
+   callers before they reach here."
+  [opts constraint objective]
+  (let [backend (:solver opts)]
+    (case backend
+      :minizinc (solve-mzn opts constraint objective)
+      :native   (solve-native opts constraint objective)
+      (throw (ex-info (str "unknown solver backend: " backend)
+                      {:solver backend :supported #{:minizinc :native}})))))
+
 (defn- check-model [constraint objective direction]
   (assert (some? constraint))
   (assert (contains? (protocols/codomain constraint) types/Bool))
@@ -298,14 +344,15 @@
    This is the single primitive under ->seq/->set/->chan and maximize/minimize."
   [{:keys [direction] :as opts} constraint objective]
   (check-model constraint objective direction)
-  (if *debug*
+  (let [opts (resolve-backend opts)]
+   (if *debug*
     (solve-mzn opts constraint objective)
     (let [{:keys [decisions cached-vals complete?]} (cache-lookup opts constraint objective)]
       (if (and (seq cached-vals) complete?)
         ;; Complete cache: hand back the known set with no solver invocation.
         (map #(cache/values->solution decisions %) cached-vals)
         (let [{:keys [solutions error] solver-complete? :complete?}
-              (solve-mzn opts constraint objective)
+              (solution-source opts constraint objective)
               fresh (fn fresh [ss seen]
                       (lazy-seq
                        (if (seq ss)
@@ -322,7 +369,7 @@
                                                  seen (deref solver-complete?))
                            nil))))]
           (concat (map #(cache/values->solution decisions %) cached-vals)
-                  (fresh solutions (set cached-vals))))))))
+                  (fresh solutions (set cached-vals)))))))))
 
 (defn witness
   "First solution map for constraint (or nil when unsatisfiable). Blocking.
@@ -332,12 +379,13 @@
    only one element of the set was demanded."
   [opts constraint objective]
   (check-model constraint objective (:direction opts))
-  (if *debug*
+  (let [opts (resolve-backend opts)]
+   (if *debug*
     (solve-mzn (assoc opts :all? false) constraint objective)
     (let [{:keys [decisions cached-vals]} (cache-lookup opts constraint objective)]
       (if (seq cached-vals)
         (cache/values->solution decisions (first cached-vals))
-        (let [{:keys [solutions error]} (solve-mzn (assoc opts :all? false) constraint objective)]
+        (let [{:keys [solutions error]} (solution-source (assoc opts :all? false) constraint objective)]
           (if-let [sol (first solutions)]
             (do
               (cache/add-solutions! constraint objective opts
@@ -346,4 +394,4 @@
             ;; No solution: the seq is exhausted, so the error promise is set.
             (do (when-let [e (deref error)]
                   (throw (ex-info e {})))
-                nil)))))))
+                nil))))))))
