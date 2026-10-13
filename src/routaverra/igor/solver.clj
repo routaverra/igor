@@ -165,11 +165,15 @@
 
 (def ^:dynamic *flatten?* true)
 
-(defn- solve-mzn
-  "Generate MiniZinc and invoke the solver. In *debug* mode returns the generated
-   model string; otherwise returns the adapter's lazy solution source:
-     {:solutions <lazy seq of solution maps> :complete? <promise> :error <promise>}"
-  [{:keys [all?] :as opts} constraint objective]
+(defn prepare-model
+  "Shared front-end for every backend: force decision types, expand terms,
+   conjunctively flatten, and merge decisions/bindings.
+
+   Returns {:constraints :merged-decisions :merged-bindings :objective-var
+            :direction :all-keywords :expanded-constraint}. Backends consume
+   this instead of re-deriving it, so MiniZinc and the native engine always
+   see the same flattened model."
+  [opts constraint objective]
   (let [model-decisions (api/merge-with-key
                          api/intersect-domains
                          (api/cacheing-decisions constraint)
@@ -191,21 +195,11 @@
                              (if *flatten?*
                                (flattener/conjuctive-flattening objective)
                                [objective]))
-        directive-str (if objective
-                        (>> {:e (protocols/translate obj)
-                             :d (name (or (:direction opts) :maximize))}
-                            "solve {{d}} {{e}};")
-                        "solve satisfy;")
         constraints (if *flatten?*
                       (concat (flattener/conjuctive-flattening
                                constraint-with-forced-decisions-and-expanded-terms)
                               obj-consts)
                       [constraint-with-forced-decisions-and-expanded-terms])
-        constraint-str (->> constraints
-                            (map (fn [constraint] (>> {:e (protocols/translate constraint)}
-                                                      "constraint {{e}};")))
-                            (interpose "\n")
-                            (apply str))
         merged-decisions (apply
                           api/merge-with-key
                           api/intersect-domains
@@ -216,14 +210,40 @@
                          (partial api/intersect-bindings "ignore")
                          (concat (map protocols/bindings constraints)
                                  (when objective [(protocols/bindings objective)])))
+        all-keywords (collect-keywords constraint merged-decisions merged-bindings)]
+    {:constraints          constraints
+     :merged-decisions     merged-decisions
+     :merged-bindings      merged-bindings
+     :objective-var        obj
+     :direction            (or (:direction opts) (when objective :maximize))
+     :all-keywords         all-keywords
+     :expanded-constraint  constraint-with-forced-decisions-and-expanded-terms}))
+
+(defn- solve-mzn
+  "Generate MiniZinc and invoke the solver. In *debug* mode returns the generated
+   model string; otherwise returns the adapter's lazy solution source:
+     {:solutions <lazy seq of solution maps> :complete? <promise> :error <promise>}"
+  [{:keys [all?] :as opts} constraint objective]
+  (let [{:keys [constraints merged-decisions merged-bindings
+                objective-var direction all-keywords expanded-constraint]}
+        (prepare-model opts constraint objective)
+        directive-str (if objective
+                        (>> {:e (protocols/translate objective-var)
+                             :d (name direction)}
+                            "solve {{d}} {{e}};")
+                        "solve satisfy;")
+        constraint-str (->> constraints
+                            (map (fn [constraint] (>> {:e (protocols/translate constraint)}
+                                                      "constraint {{e}};")))
+                            (interpose "\n")
+                            (apply str))
         var-declarations-str (decisions->var-declarations
                               merged-decisions
                               merged-bindings)
         output-str (->output merged-decisions)
-        includes (into (collect-includes constraint-with-forced-decisions-and-expanded-terms)
+        includes (into (collect-includes expanded-constraint)
                        (when objective (collect-includes objective)))
         include-strs (mapv #(str "include \"" % "\";") (sort includes))
-        all-keywords (collect-keywords constraint merged-decisions merged-bindings)
         enum-decl (keyword-enum-declaration all-keywords)
         kw-lookup (keyword-reverse-lookup all-keywords)
         mzn-parts (cond-> (into include-strs
