@@ -565,8 +565,46 @@ Both are constraint programming tools for Clojure; they target different problem
 
 Use Igor when you need optimization, global constraints, or set/graph reasoning. Use core.logic for relational/bidirectional programming and problems that fit miniKanren's interleaving search.
 
+## Solver backends
+
+Two backends solve the same models:
+
+- **MiniZinc** (default) — compiles the model to MiniZinc and shells out. Requires `minizinc` on PATH. This is the complete, supported path.
+- **Native** — a pure-Clojure propagator engine in `src/routaverra/igor/native/`. No external dependency, but it **implements a subset of the constraint catalogue** and is not yet a drop-in replacement.
+
+Select it per call:
+
+```clojure
+(i/witness my-constraint {:solver :native})
+```
+
+or for a block:
+
+```clojure
+(i/with-solver :native
+  (i/witness my-constraint))
+```
+
+What the native engine covers today: integer arithmetic (`+ - * /`, `mod`, `rem`, `abs`, `pow`), `even?`/`odd?`, comparisons, boolean logic including `if`, `all-different`, `table`, and set membership (including negated membership). Not yet covered: `min`/`max`, set algebra (union/intersection/subset), the graph library, `regular`/`cost-regular`, `alternatives`, and optimization.
+
+Unimplemented constraint families **throw** rather than returning a different answer, and the solution cache is keyed by backend so a native result is never served to a MiniZinc caller. `test/routaverra/igor/native_test.clj` holds the differential suite that keeps those two properties honest.
+
+## Reading the native solver
+
+The files under `src/routaverra/igor/native/` are written as literate documents — prose interleaved with worked examples. Start with `index.clj`.
+
+```bash
+clj -X:nextjournal/clerk   # renders them, opens a browser
+```
+
 ## Running Tests
 
 ```bash
 clj -A:test -m kaocha.runner
+```
+
+Against the native backend (expect failures — they are the backend's TODO list, not a gate):
+
+```bash
+clj -M:test -m kaocha.runner --config-file tests-native.edn
 ```

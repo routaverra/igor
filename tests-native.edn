@@ -1,0 +1,9 @@
+#kaocha/v1
+;; Runs the whole suite against the pure-Clojure native backend instead of
+;; MiniZinc. The native engine implements a subset of the constraint
+;; catalogue, so failures here are expected and are the backend's TODO list —
+;; this config is a development instrument, not a gate.
+;;
+;;   clj -M:test -m kaocha.runner --config-file tests-native.edn
+{:kaocha/bindings {routaverra.igor.cache/*enabled*   false
+                   routaverra.igor.solver/*solver*   :native}}

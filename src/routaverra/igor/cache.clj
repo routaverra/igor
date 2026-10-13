@@ -27,8 +27,15 @@
 
 (defn cache-key
   "Returns a hex string hash for a canonical model.
-   The key captures the constraint structure, objective, and solve direction,
-   but NOT all? or async? — those are execution modes, not model identity.
+   The key captures the constraint structure, objective, solve direction, and
+   backend, but NOT all? or async? — those are execution modes, not model
+   identity.
+
+   The backend is part of the key because the two solvers do not have identical
+   coverage: the native engine handles a subset of the constraint catalogue, so
+   a solution set it recorded must never be served to a MiniZinc caller (or the
+   reverse). Entries stay per-backend even though both solvers agree wherever
+   both are defined.
 
    The constraint is run through `normalize` before canonicalization so that
    compositions equivalent under the lattice laws hash to the same entry.
@@ -38,7 +45,7 @@
         form (if objective
                (canonical/canonical-form normalized objective)
                (canonical/canonical-form normalized))
-        key-data [form (:direction opts)]]
+        key-data [form (:direction opts) (:solver opts :minizinc)]]
     (format "%016x" (hash key-data))))
 
 (defn- cache-file ^java.io.File [key]

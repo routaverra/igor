@@ -16,6 +16,29 @@
             [clojure.core.async :as async]
             [clojure.walk :as walk]))
 
+;; --- Backend selection ---
+;;
+;; Two backends solve the same models: :minizinc (default) compiles to
+;; MiniZinc and shells out; :native runs the pure-Clojure propagator engine.
+;; The native backend is incomplete — it covers a subset of the constraint
+;; catalogue — so MiniZinc remains the default. Select per call with
+;; {:solver :native}, or for a whole block by rebinding *solver*.
+
+;; The canonical dynamic var lives in routaverra.igor.solver — solver.clj
+;; cannot require this namespace, so there is deliberately no second copy of
+;; it here. Rebind it through `with-solver` (or name it directly as
+;; routaverra.igor.solver/*solver*); a `def` here would look bindable while
+;; having no effect on dispatch.
+
+(defmacro with-solver
+  "Evaluates body with `backend` (:minizinc or :native) as the active solver.
+
+     (i/with-solver :native
+       (i/witness my-constraint))"
+  [backend & body]
+  `(binding [solver/*solver* ~backend]
+     ~@body))
+
 (def fresh api/fresh)
 (def domain api/domain)
 (def universe api/universe)

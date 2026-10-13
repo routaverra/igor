@@ -5,3 +5,6 @@ scratch/
 .nrepl-port
 target/
 *.class
+
+# Clerk cache
+.clerk/
