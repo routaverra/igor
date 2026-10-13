@@ -1,3 +1,42 @@
+;; # Propagators
+;;
+;; The catalog of constraint-to-propagator translations. Where
+;; `domains.clj`, `fixpoint.clj`, `search.clj`, and `engine.clj` are
+;; the core, this file is breadth: one entry per constraint shape
+;; Igor's frontend can produce.
+;;
+;; Two multimethods do all the work, both dispatched on Clojure's
+;; class.
+;;
+;; `compile-constraint` handles *top-level* constraint terms in the
+;; flattened model (the things that come from `prepare-model`'s flat
+;; conjunction list). It returns a vector of propagator maps.
+;; Top-level boolean operators like `and` flatten in the front-end, so
+;; this multimethod sees individual relations: `=`, `>`, `subset?`,
+;; `alldifferent`, table membership, and so on.
+;;
+;; `compile-defining-equality` handles the `(= introduced-var expr)`
+;; shape that conjunctive flattening produces. Each defining equality
+;; declares an introduced variable's value as some expression of
+;; others; this multimethod compiles that expression into the right
+;; propagator(s). Most of the file lives here: arithmetic (`+`, `-`,
+;; `*`, `/`, `mod`, `rem`, `min`, `max`, `abs`, `pow`, `inc`, `dec`),
+;; logic (`and`, `or`, `not`, `if`, `cond`), reified comparisons,
+;; predicates (`pos?`, `neg?`, `even?`, etc.), set operations, and
+;; counting.
+;;
+;; Both multimethods have a `:default` method that throws (see the
+;; bottom of the file). That's deliberate: the `tests-native.edn`
+;; cross-backend run uses these throws as the punch list of
+;; not-yet-implemented constraint families.
+;;
+;; Each propagator emitted here is a plain map matching the shape
+;; `fixpoint.clj` documents: `{:id :vars :events :priority
+;; :propagate-fn}`. Most propagators have priority 1 (cheap relational
+;; ops), 2 (arithmetic with a few bound recomputations), or 3
+;; (multiplication, division, modulo). Priority 4 and above is
+;; reserved for global-constraint propagators (`globals.clj`).
+
 (ns routaverra.igor.native.propagators
   (:require [routaverra.igor.native.domains :as domains]
             [routaverra.igor.native.globals :as globals]

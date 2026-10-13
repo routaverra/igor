@@ -589,7 +589,7 @@ Use Igor when you need optimization, global constraints, or set/graph reasoning.
 Igor supports two solver backends:
 
 - **MiniZinc** (default) — compiles constraints to MiniZinc and solves via Gecode. Requires MiniZinc on PATH.
-- **Native** — pure Clojure propagator-based solver. No external dependencies. See `src/routaverra/igor/native/README.md`.
+- **Native** — pure Clojure propagator-based solver. No external dependencies. See `src/routaverra/igor/native/README.md` for the architectural overview, or read the source files in literate form (below).
 
 Select a backend per-call via opts:
 
@@ -605,6 +605,17 @@ Or set a default for an entire block:
   (i/satisfy constraint))
 ```
 
+## Reading the native solver
+
+The native backend's source files (`src/routaverra/igor/native/`) are written as literate documents. Prose explaining design choices is interleaved with worked examples that produce live values when rendered. Start with `index.clj`; it lists the four core files in narrative order and references the Gecode papers the architecture follows.
+
+```bash
+# Render via Clerk (opens browser)
+clj -X:nextjournal/clerk
+```
+
+Or read the raw source on GitHub. The prose blocks (`;; ...`) work either way; you just don't get the live evaluated values without Clerk.
+
 ## Running Tests
 
 Two test configurations: the default suite uses MiniZinc, the native suite binds `i/*solver*` to `:native` so all existing tests run against the native solver without modification.
@@ -613,7 +624,7 @@ Two test configurations: the default suite uses MiniZinc, the native suite binds
 # Default suite (MiniZinc backend)
 clj -M:test -m kaocha.runner
 
-# Native solver suite — same tests, native backend
+# Native solver suite (same tests, native backend)
 clj -M:test -m kaocha.runner --config-file tests-native.edn
 
 # Both back-to-back

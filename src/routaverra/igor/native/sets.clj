@@ -1,3 +1,31 @@
+;; # Sets
+;;
+;; Set variables don't fit the integer-domain machinery directly.
+;; Their domain is a *lattice* (GLB ⊆ value ⊆ LUB), not an interval
+;; or an enumerated value list. The `SetDomain` record in
+;; `domains.clj` represents that lattice, and this file implements
+;; the propagators that exercise it.
+;;
+;; The catalog covers every set operation Igor's frontend produces:
+;; intersection, union, difference, symmetric difference, subset,
+;; superset, equality (and reified versions of subset/superset),
+;; element membership (`contains?`), and cardinality (`count`).
+;;
+;; The pattern is the same as in `propagators.clj`. Each function
+;; returns a propagator map; each propagator's `:propagate-fn` reads
+;; the relevant set domains from the store, performs lattice
+;; manipulations using `set-require`, `set-exclude`,
+;; `set-restrict-lub`, and `set-require-all` from `domains.clj`, and
+;; returns a new store (or `::failed`). Events on set domains are
+;; `:glb-change`, `:lub-change`, and `:assigned`; subscribers wake up
+;; only on the events they actually need.
+;;
+;; The helpers at the top of the file (`safe-require-all`,
+;; `safe-restrict-lub`, and friends) are short-circuiting wrappers.
+;; They return `::failed` immediately if the store is already failed,
+;; which lets propagator bodies chain operations through `->` without
+;; an explicit failure check at every step.
+
 (ns routaverra.igor.native.sets
   "Set variable propagators: intersection, union, difference,
    symmetric difference, subset, superset, contains, cardinality."

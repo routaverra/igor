@@ -12,4 +12,25 @@
   :test
   {:extra-paths ["test"]
    :extra-deps {lambdaisland/kaocha {:mvn/version "1.91.1392"}
-                org.clojure/test.check {:mvn/version "1.1.1"}}}}}
+                org.clojure/test.check {:mvn/version "1.1.1"}}}
+
+  :nextjournal/clerk
+  ;; Clerk's analyzer crashes when it macroexpands defrecord forms in
+  ;; an unloaded namespace (nextjournal/clerk#497 — fixed for reify in
+  ;; PR #751 but defrecord still hits the same NPE on main). The
+  ;; clerk-init/serve wrapper pre-requires the affected namespaces so
+  ;; the analyzer can resolve them. Drop the wrapper once Clerk fixes
+  ;; defrecord.
+  {:extra-paths ["dev"]
+   :extra-deps {io.github.nextjournal/clerk {:mvn/version "0.18.1158"}}
+   :exec-fn clerk-init/serve
+   :exec-args {:browse? true
+               :watch-paths ["src/routaverra/igor/native"]
+               :paths ["src/routaverra/igor/native/index.clj"
+                       "src/routaverra/igor/native/domains.clj"
+                       "src/routaverra/igor/native/fixpoint.clj"
+                       "src/routaverra/igor/native/search.clj"
+                       "src/routaverra/igor/native/engine.clj"
+                       "src/routaverra/igor/native/propagators.clj"
+                       "src/routaverra/igor/native/globals.clj"
+                       "src/routaverra/igor/native/sets.clj"]}}}}

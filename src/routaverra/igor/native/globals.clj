@@ -1,3 +1,39 @@
+;; # Globals
+;;
+;; "Global" constraints are ones that, treated atomically, give much
+;; better pruning than any decomposition into binary or ternary
+;; relations. The classic example is `alldifferent` over n variables.
+;; Decomposing it to `n*(n-1)/2` pairwise `!=` constraints loses an
+;; enormous amount of pruning compared to a propagator that reasons
+;; about the whole tuple at once (Hall intervals, matching-based
+;; consistency).
+;;
+;; This file is a catalog of those propagators. Today it implements
+;; two of them.
+;;
+;; **AllDifferent** does value-consistency (assigned variables have
+;; their value removed from all others) plus a coarse pigeon-hole
+;; bounds check. The two upgrade targets, in order of pruning strength,
+;; are *bounds consistency* (Lopez-Ortiz, Quimper, Tromp & van Beek,
+;; "A Fast and Simple Algorithm for Bounds Consistency of the
+;; AllDifferent Constraint", IJCAI 2003; O(n log n) per call, uses
+;; Hall intervals; reference implementation
+;; `refs/gecode/gecode/int/distinct/bnd.hpp`) and *domain consistency*
+;; (Régin, "A Filtering Algorithm for Constraints of Difference in
+;; CSPs", AAAI 1994; the matching-based filter, strongest pruning and
+;; also more expensive; reference implementation
+;; `refs/gecode/gecode/int/distinct/dom.hpp`).
+;;
+;; **Table** does extensional tuple membership: filter the allowed
+;; tuples against current domains and intersect. The classic upgrade
+;; here is the compact-table algorithm of Demeulenaere et al. (CP
+;; 2016), which Gecode uses for large tables.
+;;
+;; New global propagators land here. Each one is a function that
+;; returns the same propagator-map shape `fixpoint.clj` documents.
+;; Priorities here are typically 3–4 (more expensive than basic
+;; arithmetic, less expensive than nothing).
+
 (ns routaverra.igor.native.globals
   "Global constraint propagators: AllDifferent (value removal + bounds check)
    and Table (simple filter-and-intersect)."
