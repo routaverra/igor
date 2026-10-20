@@ -52,7 +52,8 @@
    "modulo"          #(let [a (dv)] (i/= (i/mod a 3) 0))
    "remainder"       #(let [a (dv)] (i/= (i/rem a 3) 0))
    "abs"             #(let [a (dv -5 6)] (i/= (i/abs a) 3))
-   "pow"             #(let [a (dv 1 6)] (i/= (i/pow a 2) 9))
+   ;; Constant exponent only — see known-divergent-cases for a variable one.
+   "pow (const exp)" #(let [a (dv 1 6)] (i/= (i/pow a 2) 9))
    "even/odd"        #(let [a (dv)] (i/and (i/even? a) (i/> a 4)))
    "all-different"   #(let [xs (repeatedly 3 (fn [] (dv 1 4)))]
                         (apply i/all-different xs))
@@ -94,6 +95,44 @@
         (is (thrown? Throwable (solutions :native build))
             (str label ": expected a throw. If the native engine now supports "
                  "this family, move it to supported-cases."))))))
+
+;; ---------------------------------------------------------------------------
+;; Families where the native engine is WRONG, not merely absent
+;; ---------------------------------------------------------------------------
+;;
+;; These neither agree nor throw: the engine returns a different solution set
+;; and reports nothing. That is the worst failure mode, so each one is pinned
+;; here with the observed counts. Three of these were fixed when the backend
+;; was merged; the ones below are what is left.
+;;
+;; A test here failing is good news — it means the gap closed. Move the case to
+;; `supported-cases` when that happens.
+;;
+;; The counts are as `solutions` reports them, which dedupes by sorted value
+;; vector — so they are not always the raw number of solution maps the solver
+;; emitted.
+
+(def known-divergent-cases
+  {"pow (variable exp)"
+   {:build  #(let [b (dv 1 6)] (i/= (i/pow 2 b) 16))
+    :mzn 1 :native 5}
+
+   "pow (variable base and exp)"
+   {:build  #(let [a (dv 1 6) b (dv 1 4)]
+               (i/and (i/= (i/pow a b) 27) (i/> b 1)))
+    :mzn 1 :native 9}})
+
+(deftest native-divergences-are-pinned-test
+  (testing "known-wrong families still produce exactly the counts recorded"
+    (doseq [[label {:keys [build mzn native]}] known-divergent-cases]
+      (testing label
+        (is (= mzn (count (solutions :minizinc build)))
+            (str label ": MiniZinc count changed; the reference moved"))
+        (let [n (count (solutions :native build))]
+          (is (= native n)
+              (str label ": native returned " n " solutions, recorded " native
+                   ". If it now matches MiniZinc (" mzn
+                   "), move this to supported-cases.")))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Backend plumbing
